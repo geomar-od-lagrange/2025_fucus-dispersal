@@ -49,7 +49,7 @@
 #   `N_released · T`, so the value is the probability that a released
 #   particle, observed at a random moment of its first `T` days, is afloat
 #   in that km² of water. A transfer function — multiplied by a site's released biomass it gives
-#   biomass-time per km² — so stranding loss (survival weights) and domain
+#   the time-mean biomass per km² over `[0, T)` — so stranding loss (survival weights) and domain
 #   exits lower it instead of being normalised away, and Σ dilution · area
 #   ≤ 1. The fixed log scale shared by every dilution figure of the
 #   pipeline (`dilution_floor` to `dilution_top`, two classes per decade).

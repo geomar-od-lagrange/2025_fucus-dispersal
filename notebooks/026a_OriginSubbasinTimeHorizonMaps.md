@@ -59,7 +59,7 @@ Two views per horizon:
   probability that one of the origin's released particles, observed at a
   random moment of its first `T` days, is afloat in that km². A transfer
   function — times the origin's released biomass it
-  gives biomass-time per km² — so stranding loss and domain exits lower
+  gives the time-mean biomass per km² over `[0, T)` — so stranding loss and domain exits lower
   it, and Σ dilution · area ≤ 1. The fixed log scale shared by every
   dilution figure (`dilution_floor` to `dilution_top`, two classes per decade).
 
