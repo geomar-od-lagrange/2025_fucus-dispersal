@@ -356,7 +356,7 @@ if layout == "regimes":
 # y ranges and legends; every point is then mapped back to its row (the swarm
 # moves x only: same regime, checkpoint and `y`) and redrawn at its swarm
 # position with its season's line-drawn marker (DJF ×, MAM +, JJA open ○, SON
-# open △, one stroke width), the seaborn collections hidden. `warn_thresh=0`:
+# open △, one stroke width), the seaborn collections removed. `warn_thresh=0`:
 # seaborn warns for every swarm that has points it cannot place (put at the
 # swarm's edge); the unplaced points are counted per swarm and printed. Two
 # legend rows above the panels: regimes (colour), seasons (marker). y: (a)
@@ -365,12 +365,13 @@ if layout == "regimes":
 
 # %%
 if layout == "seasons":
+    # Override: season by line-drawn marker (swarmplot has no `style`); docs/visualisations.md.
     SEASON_MARKERS = {"DJF": "x", "MAM": "+", "JJA": "o", "SON": "^"}
     # Swarm marker size (pt): the smallest that reads in print at 180 mm.
     MARKER_PT = 4.5
-    # Page height (mm): grown from 210 mm towards the A4-float cap to place
-    # more swarm points at MARKER_PT; the 10 d stranding swarm stays
-    # crowded at any page height (rationale in docs/visualisations.md).
+    # Page height (mm): near the A4-float cap, to place more swarm points at
+    # MARKER_PT; the 10 d stranding swarm stays crowded at any page height
+    # (rationale in docs/visualisations.md).
     SEASONS_HEIGHT_MM = 240
     SWARM_HALF_WIDTH = 0.4  # seaborn's swarm width 0.8 of a category, halved
     regime_colors = {r: regime_color(r) for r in regimes}
@@ -387,6 +388,7 @@ if layout == "seasons":
     SWARM_PANELS = [
         (stranded_pts, "age_days", "stranded_pct", (0, stranded_top),
          "age (d)", "stranded (% of released)"),
+        # y from 250 km, not zero: the √area minimum lies above it (docs/visualisations.md).
         (area_pts, "horizon_days", "length_km", (250, length_top),
          "horizon T (d)", f"√area holding {100 * area_quantile:g} % (km)"),
     ]
@@ -428,7 +430,7 @@ if layout == "seasons":
             offsets = coll.get_offsets()
             if len(offsets) == 0:
                 continue
-            coll.set_visible(False)
+            coll.remove()  # removed, not hidden: a hidden swarm still re-lays out (and warns) per draw
             for (ox, oy), fc in zip(offsets, coll.get_facecolors()):
                 checkpoint = checkpoints[int(round(ox))]
                 regime = color_regime[tuple(np.round(fc, 4))]
@@ -443,6 +445,7 @@ if layout == "seasons":
             raise ValueError(f"{y}: {len(set(index))} rows matched of {len(pts)}")
         drawn_pts = pts.loc[list(index)].assign(xpos=xpos)
         for (regime, s), g in drawn_pts.groupby(["regime", "season"]):
+            # Open markers so overlapping swarm points stay legible (docs/visualisations.md).
             ax.scatter(g["xpos"], g[y], marker=MarkerStyle(SEASON_MARKERS[s], fillstyle="none"),
                        color=regime_colors[regime], s=MARKER_PT ** 2)
 

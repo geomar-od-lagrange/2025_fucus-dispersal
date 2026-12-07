@@ -81,8 +81,8 @@ prototype).
 - **Fig 3 (029 + 035):**
   - 029 writes `Exports/029/stranded_curve_{regime}_{season}_{member}.csv`
     with age, pooled %, per-year min and max.
-  - 035 draws three stacked panels on a shared x-axis: (a) stranded %, (b)
-    area holding 90 %, (c) √area.
+  - 035 draws two stacked panels on a shared x-axis: (a) stranded %, (b)
+    √area holding 90 % with the area on a secondary axis.
   - Panel letters go in the panels. The x label reads "age / horizon T (d)".
   - 035 now runs after 026 and 029; update the pipeline line in AGENTS.md.
 - **Fig 7, 8 (026 median age):** non-uniform classes with more resolution

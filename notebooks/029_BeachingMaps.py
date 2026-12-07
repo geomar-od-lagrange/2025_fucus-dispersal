@@ -997,7 +997,8 @@ with curve_by_year_path.open("w") as fh:
     fh.write(
         f"# 029_BeachingMaps: cumulative percentage of the released water-seeded "
         f"drifters of one release year stranded at ages < age_days (regime {regime}, "
-        f"season {season}, member {member}, age bin {age_bin_days} d, "
+        f"season {season}, member {member}, release years "
+        f"{pooled_years[0]}-{pooled_years[-1]}, age bin {age_bin_days} d, "
         f"reduction window {max_age_days} d)\n"
         f"# one row per (age_days, release_year); the pooled curve is "
         f"{curve_path.name}\n"

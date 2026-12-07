@@ -1176,15 +1176,15 @@ no parquet; it runs after 026 (every regime it draws) and 029
   seasons): the swarms fill every corner of both axes.
 - **Override: marker size and page height.** Markers 4.5 pt, the smallest
   at which the four line markers are told apart in print; the page is 240 mm
-  high (the A4-float cap) to give the swarms room. `warn_thresh=0`, and the
-  points seaborn cannot place (put at the swarm's edge) are counted per
-  swarm and printed; seaborn puts them at the swarm's edges. Height does not
-  cure the 10 d stranding swarm: 72 of its 108 points (bottom and
-  bed-friction regimes) lie within a few % of zero. Swarms with unplaced
-  points (worst: stranded 10 d): 9 at 210 mm (41.7 %), 8 at 240 mm (38.9 %),
-  7 at 270 mm (34.3 %), 6 at 300 mm (29.6 %), 3 at 400 mm (22.2 %). The
-  authors accepted the edge pile-up at 240 mm (2026-12-07) over a log or
-  broken axis, dropping 10 d, or markers below 4.5 pt.
+  high (near the A4-float cap) to give the swarms room. `warn_thresh=0`, and
+  the points seaborn cannot place (put at the swarm's edge) are counted per
+  swarm and printed. At 240 mm, 8 swarms have unplaced points, worst the 10 d
+  stranding swarm (38.9 %): 72 of its 108 points (bottom and bed-friction
+  regimes) lie within a few % of zero. Considered taller pages, a log or
+  broken axis, dropping 10 d, or markers below 4.5 pt; rejected, height
+  barely helps (still 22 % unplaced at 400 mm) and the others lose the zero
+  baseline, the first checkpoint, or print legibility; edge pile-up accepted
+  (authors 2026-12-07).
 - **y axes**: (a) from 0, top at the next 10 % above 1.1 × the maximum;
   (b) from 250 km (the √area minimum is ~260 km; from zero the swarms would
   squeeze into the top half), top at the next 50 km above the maximum.
@@ -1194,8 +1194,8 @@ no parquet; it runs after 026 (every regime it draws) and 029
   otherwise silently vanish under the two-panel name).
 - A computed table of the plotted values is printed; no export of its own.
 
-`output_root/Figures/035/AreaTimeSeries_<season>_r<radius>m.png`, 180 mm ×
-300 dpi; 032 picks the year-pooled season's figure. Considered drawing the
+`output_root/Figures/035/AreaTimeSeries_<season>_r<radius>m.png`, 180 mm
+wide, 300 dpi; 032 picks the year-pooled season's figure. Considered drawing the
 series inside 026; rejected, 026 runs one regime at a time and the
 comparison is the point.
 
