@@ -17,12 +17,13 @@
 # %% [markdown]
 # # Stranding and the area holding the cloud vs. elapsed time
 #
-# Three time series on one age axis, one line per regime. The cumulative
+# Two time series on one age axis, one line per regime. The cumulative
 # percentage of released drifters **stranded** by age `T` (029's stranding
 # curve, one 024e rate-model member shared by all regimes), and the R1 area of
 # plans/done/horizons_and_weighting.md D6: the smallest
 # water area holding a share `q` of the particle-time accumulated by horizon
-# `T` (cumulative, ages in `[0, T)`), and its square root as a length scale.
+# `T` (cumulative, ages in `[0, T)`), drawn as its square root (a length
+# scale) with the area itself on a secondary axis.
 # Stranding is cumulative by age just as the area is by horizon, so "stranded
 # by T" and "area at horizon T" share the x axis.
 #
@@ -64,7 +65,7 @@ stranded_member = "step_wc0p1_ts3_tcinf_tf1_tw0_b750"
 # Release season: DJF, MAM, JJA, SON or ALL.
 season = "ALL"
 # Figure layout: "regimes" draws `season`, one line per regime (stranded %,
-# area, √area); "seasons" draws the four release seasons as lines, one row
+# √area with the area on a secondary axis); "seasons" draws the four release seasons as lines, one row
 # per regime (stranded %, √area), and ignores `season`.
 layout = "regimes"
 # Share of the particle-time whose holding area is drawn; must be one of the
@@ -192,12 +193,17 @@ print(table.round(1).to_string())
 # %% [markdown]
 # # Figure
 #
-# Three panels stacked on a shared age axis, from the top: (a) stranded % of
-# released, (b) area, (c) `√area`. One colour per regime, by its position in
+# Two panels stacked on a shared age axis, from the top: (a) stranded % of
+# released, (b) `√area` on the left axis — lines and bands drawn in √area —
+# with the area on a right-hand secondary axis in 10³ km², read off the same
+# curves. √area is the primary quantity: a length scale grows roughly
+# linearly where the area grows quadratically. Area ticks sit at round
+# multiples of 50 · 10³ km²; on the square scale they crowd towards the top,
+# so a tick closer than a label height to the one below is dropped. One colour per regime, by its position in
 # `regimes_csv` in the default cycle (so a regime keeps its colour when
 # another one's export is missing), shared by the regime's line, its band and
 # its legend entry in every panel. One default legend in panel (a), upper
-# left, names the regimes for all three panels: with three regimes the
+# left, names the regimes for both panels: with three regimes the
 # lines start together at the first horizon, where inline labels collided,
 # and (a)'s upper left stays empty (stranding rises from zero). The
 # weighting of each regime goes into the caption. Panel letters sit inside
@@ -259,20 +265,42 @@ if layout == "regimes":
              for (regime, _), curve in stranded.items()],
             "stranded (% of released)",
         ),
-        (area_lines("area_km2", season), f"area holding {100 * area_quantile:g} % (km²)"),
         (area_lines("length_km", season), f"√area holding {100 * area_quantile:g} % (km)"),
     ]
 
     fig, axes = plt.subplots(len(PANELS), 1, sharex=True, layout="constrained")
-    # Print-ready width; three stacked line panels at a third of the page width
-    # each.
-    fig.set_size_inches(FIGURE_WIDTH_IN, FIGURE_WIDTH_IN)
-    for ax, letter, (lines, ylabel) in zip(axes, "abc", PANELS):
+    # Print-ready width; two stacked line panels at a third of the page width
+    # each, so 2/3 of the square page.
+    fig.set_size_inches(FIGURE_WIDTH_IN, FIGURE_WIDTH_IN * 2 / 3)
+    for ax, letter, (lines, ylabel) in zip(axes, "ab", PANELS):
         series_panel(ax, lines, ylabel)
         # Top right; the legend takes (a)'s top left.
         ax.text(0.99, 0.96, f"({letter})", transform=ax.transAxes, ha="right", va="top")
     axes[0].legend(loc="upper left")
     axes[-1].set_xlabel("age / horizon T (d)")
+
+    # Area (10³ km²) off the √area curves: a right-hand secondary axis. The
+    # inverse clips at zero so it never sees a negative area at the origin.
+    ax_len = axes[-1]
+    area_axis = ax_len.secondary_yaxis(
+        "right",
+        functions=(lambda km: np.square(km) / 1e3, lambda a: np.sqrt(1e3 * np.clip(a, 0, None))),
+    )
+    area_axis.set_ylabel(f"area holding {100 * area_quantile:g} % (10³ km²)")
+    # Round area ticks, crowding towards the top on the square scale: walk them
+    # up from 0 and keep one only if it sits at least 1.2 tick-label heights
+    # (in km of √area, from the panel's laid-out height) above the last kept.
+    fig.canvas.draw()
+    len_top = ax_len.get_ylim()[1]
+    panel_height_pt = ax_len.get_window_extent().height * 72 / fig.dpi
+    label_pt = area_axis.yaxis.get_ticklabels()[0].get_fontsize()
+    min_gap_km = 1.2 * label_pt / panel_height_pt * len_top
+    area_ticks = [0]
+    for a in range(50, int(np.square(len_top) / 1e3) + 1, 50):
+        if np.sqrt(1e3 * a) - np.sqrt(1e3 * area_ticks[-1]) >= min_gap_km:
+            area_ticks.append(a)
+    area_axis.set_yticks(area_ticks)
+    print(f"area ticks (10³ km²): {area_ticks}; min gap {min_gap_km:.0f} km of √area")
     fig_path = figure_dir / f"AreaTimeSeries_{season}_r{hex_radius}m.png"
     fig.savefig(fig_path, dpi=FIGURE_DPI)
     print(f"wrote {fig_path}")

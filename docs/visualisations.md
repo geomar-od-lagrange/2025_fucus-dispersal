@@ -27,7 +27,7 @@ listed here should be dropped.
 | 032 | None — selects, numbers and downscales other notebooks' PNGs | Selection (primary + comparison regime) | Tables A–G · one curated reading order over 025–031 |
 | 033 | Hex shoreline-type map + stranding-vs-substrate panels | Per-run (regime + radius + season + member pair) | Flat fraction per hex (reference map: subbasin codes, key, release sites) · coastline length per hex · stranded weight vs. flat fraction for the production and the substrate-inert member |
 | 034 | Bed-friction comparison | Two regimes (`bottom` vs `bottom_ub49`) + season + radius | Area / √area holding 90 % of particle-time at 30/60/90/180 d, `release_years` pooled and per year · √area ratio friction / no friction vs. horizon with interannual band · side-by-side map pair at 90 d · stranded % table (production 024e member) |
-| 035 | Stranding + area time series | Overlaid (one line per regime, each at its 026 weighting tag) + season | Three stacked panels vs. age / horizon, every age-bin edge: stranded % (029's CSV per regime) · area · √area holding 90 % of particle-time (026's CSVs); pooled line + per-year min–max band |
+| 035 | Stranding + area time series | Overlaid (one line per regime, each at its 026 weighting tag) + season | Two stacked panels vs. age / horizon, every age-bin edge: stranded % (029's CSV per regime) · √area holding 90 % of particle-time with the area on a secondary axis (026's CSVs); pooled line + per-year min–max band |
 | 036 | Seeding map | Regime-free (one radius) | The 872 release cells by HELCOM subbasin · land-seeded share per cell |
 | 037 | Median-age grid | Regimes as rows + season | Median particle age per hex, with \| without stranding, from 026's GeoJSONs |
 | 038 | Emission-fraction grid | Per-run (regime + season) | 2×2: with \| without stranding × age < 30 \| < 180 d, from 028's CSVs |
@@ -1125,16 +1125,26 @@ no parquet; it runs after 026 (every regime it draws) and 029
 | `area_quantile` | 0.9 | must be a `q` the CSV holds, else it raises |
 | `hex_radius` | 6000 | labels the figure only; the CSV names carry no radius |
 
-- **Three panels stacked** on one shared x axis "age / horizon T (d)": (a)
-  stranded % of released, (b) area holding `q` (km²), (c) √area (km). Stranding
+- **Two panels stacked** on one shared x axis "age / horizon T (d)", 180 mm ×
+  120 mm: (a) stranded % of released, (b) √area holding `q` (km, left axis;
+  lines and bands drawn in √area) with the area on a right-hand
+  `secondary_yaxis` (`L²/10³`, inverse clipped at 0). Stranding
   is cumulative by age as the area is by horizon (ages in `[0, T)`, every
   age-bin edge), so the panels share the axis. y from zero so regimes compare
   as ratios, top 20 % above the highest band for labels and the panel letter.
-  Panel letters (a)–(c) sit inside the panels, top right. No title; one
+  Panel letters (a), (b) sit inside the panels, top right. No title; one
   default legend in panel (a), upper left (`REGIME_LABELS`), names the
-  regimes for all three panels. Considered inline text labels at the first
+  regimes for both panels. Considered inline text labels at the first
   horizon; rejected, with three regimes the lines start together there and the
   labels collided. The weighting, the season and the band go in the caption.
+- **√area primary, area secondary** (an override of the one-quantity-per-axis
+  default): √area is a length scale that grows near-linearly with T, so its
+  curves and bands read on a linear axis; the area is still read off the same
+  curves on the right, in 10³ km² so ticks are round two- or three-digit
+  numbers (0, 50, 100, …). The square scale crowds equal area steps towards
+  the top: ticks are walked up from 0 and one closer than 1.2 tick-label
+  heights to the last kept is dropped. Considered separate area and √area
+  panels; rejected, the two carry the same information (one panel fewer).
 - **One colour per regime** from the default cycle, indexed by its position
   in `regimes_csv` so a regime keeps its colour when another is missing (the
   stranding curve takes its regime's colour); the pooled value is a line with
@@ -1154,7 +1164,7 @@ no parquet; it runs after 026 (every regime it draws) and 029
 - **Missing export** — a regime whose area CSV is absent is printed as
   `MISSING:` and left out (a one-regime interim still draws); no area CSV at
   all raises, and so does a missing stranding curve (panel (a) would
-  otherwise silently vanish under the three-panel name).
+  otherwise silently vanish under the two-panel name).
 - A computed table of the plotted values is printed; no export of its own.
 
 `output_root/Figures/035/AreaTimeSeries_<season>_r<radius>m.png`, 180 mm ×
