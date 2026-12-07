@@ -22,7 +22,7 @@ listed here should be dropped.
 | 027 | Hex distance-quantile maps | Per-run (regime + radius + season) | One 1xN panel row, one panel per quantile (0.1/0.5/0.9), the season's releases pooled across `release_years` |
 | 028 | Subbasin connectivity matrices | Per-run (regime + radius + season + member) | Raw residence over the 180 d window · emission fraction per cumulative horizon (30/60/90/180 d) · interannual range |
 | 029 | Beaching maps | Per-run (regime + radius + member + season) | Fig 2 pair: where stranded + stranded % by release hex at 180 d · source/sink substrate contrast · cumulative horizons (30/60/90/180 d) · afloat by origin subbasin (table + CSV) · stranded-share curve with interannual band · displacement at stranding |
-| 030 | Survival heatmaps | Per-run (regime + radius + member + season) | 2 × 4 grid, a column per snapshot bin ending at 30/60/90/180 d: occupancy (% of released) row · surviving fraction row, both on discrete bins, one colorbar per row; drifting-fraction curve with interannual band |
+| 030 | Survival heatmaps | Per-run (regime + radius + member + season) | 2 × 4 grid, a column per snapshot bin ending at 30/60/90/180 d: present (% of released) row · surviving fraction row, both on discrete bins, one colorbar per row; drifting-fraction curve with interannual band |
 | 031 | Beaching sweep | Per-run (regime + radius + season) | Five statistics across members with interannual bars · where-stranded maps across members |
 | 032 | None — selects, numbers and downscales other notebooks' PNGs | Selection (primary + comparison regime) | Tables A–G · one curated reading order over 025–031 |
 | 033 | Hex shoreline-type map + stranding-vs-substrate panels | Per-run (regime + radius + season + member pair) | Flat fraction per hex (reference map: subbasin codes, key, release sites) · coastline length per hex · stranded weight vs. flat fraction for the production and the substrate-inert member |
@@ -174,8 +174,9 @@ the same dark colour.
 
 **Occupancy (026, 026a, 034): released-normalised transfer function.**
 The code calls it `dilution` (column, `dilution_*` parameters, CSV columns,
-filenames); figures, docs and paper call it occupancy. (030's occupancy
-row is a different quantity: % of released drifters in a 10 d snapshot bin.)
+filenames); figures, docs and paper call it occupancy. (030's top row,
+"present", is a different quantity: % of released drifters in a 10 d
+snapshot bin.)
 Occupancy = Σ weight in the hex over ages `[0, T)` / (`N_released` · `T`) /
 water area (km²) — the fraction of the released particle-time per km² of
 water. The colourbar calls it the **time-mean occupancy probability (km⁻²)**:
@@ -745,13 +746,13 @@ titles carry the bin's age span. A snapshot, not 026's cumulative `[0, T)`:
 being afloat at `T` is an instantaneous state, and a survival map
 accumulated over `[0, T)` would be a weighted residence map, which 026
 already draws. One 2 × 4 grid, a column per horizon (titled with the bin's age span, repeated on both rows so the lower row can be cut out and read alone):
-row 1 **occupancy** in % of the released drifters (`100 · occ / Σocc`, see
+row 1 **present** in % of the released drifters (`100 · occ / Σocc`, see
 Units above), row 2 the **surviving fraction** `surv / occ`, one colorbar
 under each row (the row is one quantity on one norm); their product is the survival-weighted share
 afloat, which is therefore not drawn separately. Every panel sums over
 `origin_subbasin`; the `target_hex = -1` sentinel drops at the key join.
 
-**Discrete colour bins, fixed.** Occupancy uses `BoundaryNorm` on log-spaced
+**Discrete colour bins, fixed.** Present uses `BoundaryNorm` on log-spaced
 1–3 bounds, 1e-4 … 3 % (`OCC_BOUNDS`), `extend="both"`; the fraction uses
 tenths of [0, 1] (`FRACTION_BOUNDS`). A continuous four-decade `LogNorm` left
 31–63 % of hexes per panel below its floor as uniform slabs and gave no
@@ -759,7 +760,7 @@ readable value per colour; discrete steps make every colour a value range,
 and fixed bounds (not scaled to the peak) put every member and season on the
 same legend. Ticks are formatted `%g`.
 
-**Colormap override (occupancy only): `magma_r`.** Sequential (positive
+**Colormap override (present only): `magma_r`.** Sequential (positive
 shares have no centre, so diverging is meaningless) with a lightness range
 from pale yellow to near-black. Light-for-sparse lets the large sub-1e-3 %
 periphery recede on the white page and the dense coastal hexes carry the ink;
