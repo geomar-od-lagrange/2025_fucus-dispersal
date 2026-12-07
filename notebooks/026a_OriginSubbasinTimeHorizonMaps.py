@@ -41,8 +41,8 @@
 # source". Every dilution map — the per-origin grids and the overview
 # figures (one per `overview_horizons_days_csv` horizon, every origin's
 # dilution map on one page) — draws through the fixed log scale shared
-# with 026 and 034, so a colour is the same fraction of *that origin's*
-# released particle-time per km² in every panel.
+# with 026 and 034, so a colour is the same time-mean occupancy
+# probability (km⁻²) of *that origin's* released particles in every panel.
 #
 # A horizon `T` is **cumulative**: every `age_bin` whose window starts
 # before `T`, i.e. elapsed time in `[0, T)`. The map is therefore the
@@ -56,7 +56,10 @@
 #   present). Linear colour scale, one per figure.
 # - `dilution` — weight(hex) / the origin's released particle-time over
 #   `[0, T)` (`N_released · T`) / water area (km², `water_area_m2` from the
-#   024a key). A transfer function — times the origin's released biomass it
+#   024a key), labelled **time-mean occupancy probability** (km⁻²): the
+#   probability that one of the origin's released particles, observed at a
+#   random moment of its first `T` days, is afloat in that km². A transfer
+#   function — times the origin's released biomass it
 #   gives biomass-time per km² — so stranding loss and domain exits lower
 #   it, and Σ dilution · area ≤ 1. The fixed log scale shared by every
 #   dilution figure (`dilution_floor` to `dilution_top`, two classes per decade).
@@ -125,8 +128,8 @@ origin_subbasins_csv = ""
 # keep it.
 dilution_min_water_fraction = 0.1
 
-# Floor and top of the dilution colour scale, fraction of the released
-# particle-time per km², whole decades. The same in every dilution figure
+# Floor and top of the dilution colour scale, time-mean occupancy
+# probability (km⁻²), whole decades. The same in every dilution figure
 # (026, 026a, 034): the authors' fixed scale, two classes per decade
 # (docs/visualisations.md). Every hex with weight is drawn: values below the
 # floor take the under colour, values above the top the over colour; white is
@@ -233,7 +236,7 @@ decade_format = FuncFormatter(
     if np.isclose(np.log10(x), round(np.log10(x))) else ""
 )
 print(
-    f"dilution scale: {dilution_floor:g}–{dilution_top:g} per km² of released particle-time, "
+    f"dilution scale: {dilution_floor:g}–{dilution_top:g} km⁻² time-mean occupancy probability, "
     f"{dilution_cmap.N} classes"
 )
 
@@ -505,7 +508,7 @@ def released_of(code, h):
 
 COLUMN_LABEL = {
     "percentage": "share of particle-time (%)",
-    "dilution": "fraction of released particle-time per km²",
+    "dilution": "time-mean occupancy probability (km⁻²)",
 }
 
 # %% [markdown]
@@ -769,8 +772,8 @@ for code in origin_codes:
 # ordered geographically from the entrance (Kattegat) to the north-east.
 # Each panel is still normalised over its own origin's releases, and every
 # panel draws through the fixed log scale under a single colorbar for
-# the whole figure, so a colour means the same fraction of an origin's
-# released particle-time per km² in every panel — and in every other dilution figure
+# the whole figure, so a colour means the same time-mean occupancy
+# probability (km⁻²) of an origin's released particles in every panel — and in every other dilution figure
 # — and a compact cloud reads directly against a spread-out one. Hexes below
 # `dilution_floor` take the under colour; the share of each origin's weight
 # they hold is printed.

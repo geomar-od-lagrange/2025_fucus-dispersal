@@ -43,9 +43,11 @@ Two views per horizon:
   over the particle-time still mapped, so each panel shows the shape of
   the cloud present. Linear colour scale, one per figure.
 - `dilution` — weight(hex) / released particle-time / water area (km²,
-  `water_area_m2` from the 024a key): the fraction of the **released**
-  particle-time over `[0, T)`, `N_released · T`, per km² of water. A
-  transfer function — multiplied by a site's released biomass it gives
+  `water_area_m2` from the 024a key), labelled **time-mean occupancy
+  probability** (km⁻²): the **released** particle-time over `[0, T)` is
+  `N_released · T`, so the value is the probability that a released
+  particle, observed at a random moment of its first `T` days, is afloat
+  in that km² of water. A transfer function — multiplied by a site's released biomass it gives
   biomass-time per km² — so stranding loss (survival weights) and domain
   exits lower it instead of being normalised away, and Σ dilution · area
   ≤ 1. The fixed log scale shared by every dilution figure of the
@@ -113,8 +115,8 @@ area_quantiles_csv = "0.9"
 # keep it.
 dilution_min_water_fraction = 0.1
 
-# Floor and top of the dilution colour scale, fraction of the released
-# particle-time per km², whole decades. The same in every dilution figure
+# Floor and top of the dilution colour scale, time-mean occupancy
+# probability (km⁻²), whole decades. The same in every dilution figure
 # (026, 026a, 034): the authors' fixed scale, two classes per decade
 # (docs/visualisations.md). Every hex with weight is drawn: values below the
 # floor take the under colour, values above the top the over colour; white is
@@ -221,7 +223,7 @@ decade_format = FuncFormatter(
     if np.isclose(np.log10(x), round(np.log10(x))) else ""
 )
 print(
-    f"dilution scale: {dilution_floor:g}–{dilution_top:g} per km² of released particle-time, "
+    f"dilution scale: {dilution_floor:g}–{dilution_top:g} km⁻² time-mean occupancy probability, "
     f"{dilution_cmap.N} classes"
 )
 
@@ -437,7 +439,7 @@ def to_hex_gdf(binned_df, key_df, released):
 
 COLUMN_LABEL = {
     "percentage": "share of particle-time (%)",
-    "dilution": "fraction of released particle-time per km²",
+    "dilution": "time-mean occupancy probability (km⁻²)",
 }
 ```
 

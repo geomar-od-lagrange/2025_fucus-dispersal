@@ -173,8 +173,12 @@ the same dark colour.
 **Dilution (026, 026a, 034): released-normalised transfer function.**
 `dilution` = Σ weight in the hex over ages `[0, T)` / (`N_released` · `T`) /
 water area (km²) — the fraction of the released particle-time per km² of
-water, so multiplied by a site's released biomass it gives biomass-time per
-km² (authors, 2026-10-27). Weight is survival-weighted (`exp(−A)`) for a
+water. The colourbar calls it the **time-mean occupancy probability (km⁻²)**:
+the probability that a released particle, observed at a random moment of its
+first `T` days, is afloat in that km²; multiplied by a site's released
+biomass it gives the mean biomass per km² over `[0, T)` (authors,
+2026-10-27; label 2026-12-07 — considered "residence time", rejected, it
+hides the released denominator). Weight is survival-weighted (`exp(−A)`) for a
 024f member and plain for the counts store. `N_released · T` is the
 age-bin-0 samples of the pooled releases (sentinel targets included; per
 origin in 026a) times `T / age_bin_days`: 024f's exact denominator
@@ -472,8 +476,8 @@ the whole domain — it answers "where do propagules *from this subbasin*
 go?". `_outside` (-1) and land-seeded releases are reported, not mapped.
 Each origin is normalised over its own releases (cross-origin totals differ
 by orders of magnitude, so a basin-wide normalisation would wash out the
-smaller sources): a dilution colour is the same fraction of *that origin's*
-released particle-time per km² in every panel, on the shared scale; the
+smaller sources): a dilution colour is the same time-mean occupancy
+probability (km⁻²) of *that origin's* released particles in every panel, on the shared scale; the
 percentage figures are linear to the 99th percentile pooled over a figure's
 panels.
 
@@ -516,7 +520,7 @@ is the product's axis.
 GeoJSON (EPSG:4326, hex geometry) under `output_root/Exports/<nb>/`, named
 `<nb>_<regime>_<season>_<member|unweighted>[_T<horizon>d][_<origin>][_<year>].geojson`,
 columns `hex_id, weight, percentage, dilution` (026/026a: dilution as
-fraction of released particle-time per km²) plus `origin_subbasin` /
+time-mean occupancy probability, km⁻²) plus `origin_subbasin` /
 `release_year` where faceted. GeoJSON over GeoTIFF because the hex
 tessellation is vector. 026's median-age export
 `026_medianage_<regime>_<season>_<member|unweighted>.geojson` adds

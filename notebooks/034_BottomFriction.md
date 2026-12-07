@@ -111,8 +111,8 @@ map_horizon_days = 90
 # (docs/visualisations.md). Its percentage, and every non-dilution product,
 # keep it.
 dilution_min_water_fraction = 0.1
-# Floor and top of the dilution colour scale, fraction of the released
-# particle-time per km², whole decades. The same in every dilution figure
+# Floor and top of the dilution colour scale, time-mean occupancy
+# probability (km⁻²), whole decades. The same in every dilution figure
 # (026, 026a, 034): the authors' fixed scale, two classes per decade
 # (docs/visualisations.md). Every hex with weight is drawn: values below the
 # floor take the under colour, values above the top the over colour; white is
@@ -482,7 +482,8 @@ plt.show()
 026's rendering, notebook-local: `percentage` is the share of the regime's
 particle-time present in `[0, map_horizon_days)`, `dilution` the hex's
 particle-time as a fraction of the regime's released particle-time over
-the same ages (`N_released · T`) per km² of hex water area. The two regimes
+the same ages (`N_released · T`) per km² of hex water area — the time-mean
+occupancy probability (km⁻²) of a released particle. The two regimes
 sit side by side (reference left) at the full page width, under one colour
 norm and one colourbar under the pair, so the same colour is the same value
 in both. `dilution`
@@ -519,7 +520,7 @@ def to_hex_gdf(counts_df, key_df, released):
 
 COLUMN_LABEL = {
     "percentage": "share of particle-time (%)",
-    "dilution": "fraction of released particle-time per km²",
+    "dilution": "time-mean occupancy probability (km⁻²)",
 }
 
 if any((extent_lon_min, extent_lon_max, extent_lat_min, extent_lat_max)):
