@@ -108,14 +108,14 @@ area_horizons_days_csv = ""
 # particles stalling in a few coastal hexes (docs/visualisations.md).
 area_quantiles_csv = "0.9"
 
-# Dilution maps leave a hex blank (NaN dilution) when less than this
+# Occupancy maps leave a hex blank (NaN `dilution`) when less than this
 # fraction of its area is water: a sliver's tiny water area turns a few
-# samples into a dilution decades above its neighbours
-# (docs/visualisations.md). Its percentage, and every non-dilution product,
+# samples into an occupancy decades above its neighbours
+# (docs/visualisations.md). Its percentage, and every non-occupancy product,
 # keep it.
 dilution_min_water_fraction = 0.1
 
-# Floor and top of the dilution colour scale, time-mean occupancy
+# Floor and top of the occupancy colour scale, time-mean occupancy
 # probability (km⁻²), whole decades. The same in every occupancy figure
 # (026, 026a, 034): the authors' fixed scale, two classes per decade
 # (docs/visualisations.md). Every hex with weight is drawn: values below the
@@ -196,7 +196,7 @@ FIGURE_DPI = 300
 # Subbasin border stroke, as on every map of the pipeline (docs/visualisations.md).
 basin_border_lw = 0.52
 
-# Shared dilution scale: two classes per decade from `dilution_floor` up to
+# Shared occupancy scale: two classes per decade from `dilution_floor` up to
 # `dilution_top`. The physical bound is 1 per km² (all of the released
 # particle-time in one km² of water); the scale stops where the data do
 # (docs/visualisations.md).
@@ -207,7 +207,7 @@ dilution_bounds = np.logspace(
     np.log10(dilution_floor), np.log10(dilution_top),
     round(DILUTION_CLASSES_PER_DECADE * np.log10(dilution_top / dilution_floor)) + 1,
 )
-# turbo, not the default colormap (docs/visualisations.md): dilution is
+# turbo, not the default colormap (docs/visualisations.md): occupancy is
 # multiplied by a per-site released biomass downstream, so it has to read in
 # absolute terms over many decades — one high-contrast colour per half
 # decade. Every hex with weight is drawn (masking sub-floor hexes made
@@ -408,7 +408,7 @@ share of the particle-time present), `dilution` over the released
 particle-time `released` of the same release set and horizon.
 
 Hexes with less than `dilution_min_water_fraction` of their area in water
-get no `dilution` and stay blank on the dilution maps: zero-water hexes
+get no `dilution` and stay blank on the occupancy maps: zero-water hexes
 (all land in the BSH coastline, yet a sub-grid trajectory position fell
 inside) and slivers, whose tiny water area makes share / area unstable.
 They still carry a `percentage`.
@@ -613,12 +613,12 @@ def export_geojson(gdf, name, **extra_columns):
 Horizon `T` keeps every `age_bin` whose 10-day window starts before `T`
 — elapsed time in `[0, T)` — so the panels nest, each adding the
 particle-time accumulated since the previous one. One figure per view
-(percentage, dilution) rather than one eight-panel grid, so each map
+(percentage, occupancy) rather than one eight-panel grid, so each map
 keeps a readable size at 180 mm page width.
 
 Each figure has one colour scale and one colorbar under the grid.
 `percentage` is linear from 0 to the 99th percentile pooled over the
-panels: occupancy is concentrated enough that a few hexes sit two decades
+panels: particle-time is concentrated enough that a few hexes sit two decades
 above the bulk, and scaling to the maximum would paint every other hex one
 colour; the over-range arrow marks the saturation. `dilution` is the fixed log
 scale: every hex with weight is drawn, below `dilution_floor` in the under
@@ -730,10 +730,10 @@ Young water sits where the releases are; old water where material arrives
 late or lingers. A hex reached by a handful of samples gets an arbitrary
 age, so the map floors on **share**: a hex is drawn only if its share of
 the window's weight (`percentage`) is at or above the 5th percentile of the
-per-hex shares. A dilution floor would let near-empty hexes with a tiny
-water area through (dilution = share / area), which in the Elbe and Ems
+per-hex shares. A floor on share per water area (025's dilution) would let
+near-empty hexes with a tiny water area through, which in the Elbe and Ems
 estuaries are bright isolated old-age dots. Zero-water hexes carry no
-dilution and stay out, as on the dilution maps.
+`dilution` and stay out, as on the occupancy maps.
 
 Colour: eleven classes of the default colormap at 0, 5, 10, 15, 20, 30, 40,
 60, 80, 100, 140 and 180 d — finer below 100 d, where the class edges are closest —
@@ -770,12 +770,12 @@ median_age = median_age_days(
 # Median age describes the age of the cloud present, so it stays on the
 # weight present (`released` only feeds the unused dilution column). Hexes
 # with no weight (no median) and zero-water hexes are dropped; slivers stay:
-# the sliver mask is for dilution maps alone.
+# the sliver mask is for the occupancy maps alone.
 gdf_age = to_hex_gdf(binned, key, released_per_bin * n_age_bins).join(
     median_age, on="target_hex"
 )
 gdf_age = gdf_age[(gdf_age["water_area_m2"] > 0) & (gdf_age["weight"] > 0)]
-# 5th percentile, not the 1st that floors the dilution colour scale: the
+# 5th percentile, not the 1st: the
 # isolated estuary hexes sit at the 0.2nd–4.3rd percentile of share (surface,
 # ALL, 2016–2024, production member).
 age_share_floor = gdf_age["percentage"].quantile(0.05)
@@ -947,7 +947,7 @@ for h in time_horizons_days:
     )
 ```
 
-# Per-target-hex occupancy quantile function
+# Per-target-hex particle-time share quantile function
 
 Quantile function of each hex's share of particle-time — one line per
 horizon, log y-axis (the share spans decades). A lifting upper tail at
@@ -958,11 +958,11 @@ rising upper tail is redistribution into fewer hexes, not more particles.
 
 ```python
 q = np.linspace(0, 1, 31)
-occupancy_quantiles = pd.DataFrame(
+share_quantiles = pd.DataFrame(
     {f"{h} d": gdfs[h]["percentage"].quantile(q).to_numpy() for h in time_horizons_days},
     index=pd.Index(q, name="quantile"),
 )
-ax = occupancy_quantiles.plot(logy=True)
+ax = share_quantiles.plot(logy=True)
 ax.set_ylabel("share of particle-time per target hex (%)")
 plt.show()
 ```

@@ -111,7 +111,7 @@ max_age_days = 180
 # Elapsed-time horizons to map, in days. Each must be a multiple of
 # age_bin_days and ≤ max_age_days.
 time_horizons_days_csv = "30,60,90,180"
-# Horizons of the overview figures (one figure per horizon, one dilution
+# Horizons of the overview figures (one figure per horizon, one occupancy
 # panel per origin on a shared colour scale), in days: same rules as the map
 # horizons.
 overview_horizons_days_csv = "30,180"
@@ -120,14 +120,14 @@ overview_horizons_days_csv = "30,180"
 # named subbasin that seeds releases.
 origin_subbasins_csv = ""
 
-# Dilution maps leave a hex blank (NaN dilution) when less than this
+# Occupancy maps leave a hex blank (NaN `dilution`) when less than this
 # fraction of its area is water: a sliver's tiny water area turns a few
-# samples into a dilution decades above its neighbours
-# (docs/visualisations.md). Its percentage, and every non-dilution product,
+# samples into an occupancy decades above its neighbours
+# (docs/visualisations.md). Its percentage, and every non-occupancy product,
 # keep it.
 dilution_min_water_fraction = 0.1
 
-# Floor and top of the dilution colour scale, time-mean occupancy
+# Floor and top of the occupancy colour scale, time-mean occupancy
 # probability (km⁻²), whole decades. The same in every occupancy figure
 # (026, 026a, 034): the authors' fixed scale, two classes per decade
 # (docs/visualisations.md). Every hex with weight is drawn: values below the
@@ -208,7 +208,7 @@ basin_border_lw = 0.52
 
 origin_subbasins_filter = [s.strip() for s in origin_subbasins_csv.split(",") if s.strip()]
 
-# Shared dilution scale: two classes per decade from `dilution_floor` up to
+# Shared occupancy scale: two classes per decade from `dilution_floor` up to
 # `dilution_top`. The physical bound is 1 per km² (all of the released
 # particle-time in one km² of water); the scale stops where the data do
 # (docs/visualisations.md).
@@ -219,7 +219,7 @@ dilution_bounds = np.logspace(
     np.log10(dilution_floor), np.log10(dilution_top),
     round(DILUTION_CLASSES_PER_DECADE * np.log10(dilution_top / dilution_floor)) + 1,
 )
-# turbo, not the default colormap (docs/visualisations.md): dilution is
+# turbo, not the default colormap (docs/visualisations.md): occupancy is
 # multiplied by a per-site released biomass downstream, so it has to read in
 # absolute terms over many decades — one high-contrast colour per half
 # decade. Every hex with weight is drawn (masking sub-floor hexes made
@@ -471,7 +471,7 @@ present), `dilution` over the released particle-time `released` of the
 same release set and horizon. `released_of(code, h)` is an origin's.
 
 Hexes with less than `dilution_min_water_fraction` of their area in water
-get no `dilution` and stay blank on the dilution maps: zero-water hexes
+get no `dilution` and stay blank on the occupancy maps: zero-water hexes
 (all land in the BSH coastline, yet a sub-grid trajectory position fell
 inside) and slivers, whose tiny water area makes share / area unstable.
 They still carry a `percentage`.
@@ -668,7 +668,7 @@ def hex_map(gdf, column, ax, norm, cmap=None, title=None):
 
 
 def below_floor_report(gdf):
-    """Shares (%) of ``gdf``'s weight that the dilution maps leave out:
+    """Shares (%) of ``gdf``'s weight that the occupancy maps leave out:
     below the floor, and on zero-water or sliver hexes (no dilution)."""
     dilution = gdf["dilution"]
     return (
@@ -691,7 +691,7 @@ def export_geojson(gdf, name, **extra_columns):
 One figure per (origin subbasin, view) — the 026 horizon grid restricted
 to that subbasin's releases. Horizon `T` keeps every `age_bin` whose
 10-day window starts before `T` (elapsed time in `[0, T)`), so the panels
-nest. Percentage and dilution go to separate figures rather than one
+nest. Percentage and occupancy go to separate figures rather than one
 eight-panel grid, so each map keeps a readable size at 180 mm page width.
 One colour scale and one colorbar per figure: `percentage` linear from 0
 to the 99th percentile pooled over the panels (a few hexes sit decades
@@ -765,7 +765,7 @@ for code in origin_codes:
 
 # Overview: every origin on one page
 
-One figure per `overview_horizons_days` horizon: one dilution panel per
+One figure per `overview_horizons_days` horizon: one occupancy panel per
 origin subbasin in a 4-column grid, panel title = origin name, panels
 ordered geographically from the entrance (Kattegat) to the north-east.
 Each panel is still normalised over its own origin's releases, and every

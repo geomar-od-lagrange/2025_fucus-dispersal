@@ -25,7 +25,7 @@
 # `release_years`, as the other consumers pool. Only the releases present in
 # **both** regimes enter (per year, the common release doys), so the two
 # sides always describe the same release set. Reads the 024 counts
-# partitions (the common release set, and the occupancy when unweighted), the
+# partitions (the common release set, and the particle-time weight when unweighted), the
 # 024f survocc partitions when `weighting` names a rate-model member, the
 # 024a key and the 024e beaching partitions of one rate-model member; parquet
 # only, no Dask.
@@ -106,13 +106,13 @@ time_horizons_days_csv = "30,60,90,180"
 quantiles_csv = "0.9"
 # Horizon of the map pair; a multiple of age_bin_days, ≤ max_age_days.
 map_horizon_days = 90
-# Dilution maps leave a hex blank (NaN dilution) when less than this
+# Occupancy maps leave a hex blank (NaN `dilution`) when less than this
 # fraction of its area is water: a sliver's tiny water area turns a few
-# samples into a dilution decades above its neighbours
-# (docs/visualisations.md). Its percentage, and every non-dilution product,
+# samples into an occupancy decades above its neighbours
+# (docs/visualisations.md). Its percentage, and every non-occupancy product,
 # keep it.
 dilution_min_water_fraction = 0.1
-# Floor and top of the dilution colour scale, time-mean occupancy
+# Floor and top of the occupancy colour scale, time-mean occupancy
 # probability (km⁻²), whole decades. The same in every occupancy figure
 # (026, 026a, 034): the authors' fixed scale, two classes per decade
 # (docs/visualisations.md). Every hex with weight is drawn: values below the
@@ -185,7 +185,7 @@ FIGURE_DPI = 300
 # Subbasin border stroke, as 029 (docs/visualisations.md).
 basin_border_lw = 0.52
 
-# Shared dilution scale: two classes per decade from `dilution_floor` up to
+# Shared occupancy scale: two classes per decade from `dilution_floor` up to
 # `dilution_top`. The physical bound is 1 per km² (all of the released
 # particle-time in one km² of water); the scale stops where the data do
 # (docs/visualisations.md).
@@ -196,7 +196,7 @@ dilution_bounds = np.logspace(
     np.log10(dilution_floor), np.log10(dilution_top),
     round(DILUTION_CLASSES_PER_DECADE * np.log10(dilution_top / dilution_floor)) + 1,
 )
-# turbo, not the default colormap (docs/visualisations.md): dilution is
+# turbo, not the default colormap (docs/visualisations.md): occupancy is
 # multiplied by a per-site released biomass downstream, so it has to read in
 # absolute terms over many decades — one high-contrast colour per half
 # decade. Every hex with weight is drawn (masking sub-floor hexes made
@@ -340,7 +340,7 @@ for regime, parts in partitions.items():
                                  filters=filters) for f in files],
                 ignore_index=True,
             )
-            # 024f holds water-seeded drifters only; age-bin-0 occupancy is the
+            # 024f holds water-seeded drifters only; age-bin-0 `occ` is the
             # released particle-time, sentinel targets included (as 026).
             released[year] = float(df.loc[df["age_bin"] == 0, "occ"].sum())
             df = df.drop(columns="occ").rename(columns={"surv": "weight"})
@@ -616,7 +616,7 @@ for regime, g in gdfs.items():
     )
 # Shared across the pair: percentage saturates at the 99th percentile of the
 # pooled panels (a few hexes sit decades above the bulk; the arrow marks
-# it), dilution is the fixed log scale, below-floor hexes in the under colour.
+# it), occupancy (`dilution`) is the fixed log scale, below-floor hexes in the under colour.
 VIEWS = {
     "percentage": (
         Normalize(vmin=0, vmax=both["percentage"].quantile(0.99)), None, "max", {},

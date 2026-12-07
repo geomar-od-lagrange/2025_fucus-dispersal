@@ -488,7 +488,7 @@ def share_outside_extent(gdf):
 
 def percentage_norm(gdf):
     """Linear colour scale for the ``percentage`` view, saturating at the
-    99th percentile. Occupancy is concentrated enough that a few hexes sit
+    99th percentile. Particle-time is concentrated enough that a few hexes sit
     two decades above the bulk; scaling to the maximum paints every other
     hex the same dark colour and the map says nothing. The colorbar is
     drawn with an over-range arrow so the saturation is explicit."""
