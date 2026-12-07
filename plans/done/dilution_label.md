@@ -1,3 +1,5 @@
+> Implemented 2026-12-07 — docs/visualisations.md "Dilution (026, 026a, 034)" (colourbar label in notebooks/026, 026a, 034; paper Figs 4–9, 12, 14–22 redrawn).
+
 # Dilution colourbar: "time-mean occupancy probability"
 
 Authors 2026-12-07 (final): the colourbar of the released-normalised
