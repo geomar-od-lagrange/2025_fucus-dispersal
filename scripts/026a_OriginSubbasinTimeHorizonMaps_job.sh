@@ -10,7 +10,7 @@ set -euo pipefail
 
 # Lightweight: reads HexAggregates counts or survocc parquet, no Dask cluster.
 # Same as 026, emitted once per origin (HELCOM) subbasin, plus one overview
-# figure per overview horizon (every origin's dilution map on a shared scale).
+# figure per overview horizon (every origin's occupancy map on a shared scale).
 # Submit once per (regime, season, hex_radius, member), e.g.:
 #   sbatch scripts/026a_OriginSubbasinTimeHorizonMaps_job.sh surface_stokes ALL 6000 step_wc0p1_ts3_tcinf_tf1_tw0_b750
 #   sbatch scripts/026a_OriginSubbasinTimeHorizonMaps_job.sh bottom SON 6000

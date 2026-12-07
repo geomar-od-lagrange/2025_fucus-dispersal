@@ -197,14 +197,15 @@ the `028` matrix heatmap (linear + log). Remaining:
 
 ## 4. Biomass maps
 
-**Turn relative-dilution maps into biomass (kg / m²) maps.** Depends on
+**Turn occupancy maps into biomass (kg / m²) maps.** Depends on
 the §1/§2 relative maps and a production estimate:
 
 - Typical **biomass production** figures from Estonian *Fucus* sites (via
   JV) as the per-source input rate.
 - An **open-water biomass** estimate for drifting *Fucus* (standing
   biomass of the drifting fraction).
-- Combine with the per-subregion dilution maps → **biomass (kg / m²)**
+- Combine with the per-origin occupancy maps (026a; code column
+  `dilution`, docs/visualisations.md "Occupancy") → **biomass (kg / m²)**
   target maps. The `024a` key already carries `fucus_area_m2` per hex
   (REDLIST intersection), usable to tie production to source area.
 

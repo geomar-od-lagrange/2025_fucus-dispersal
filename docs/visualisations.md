@@ -17,7 +17,7 @@ listed here should be dropped.
 | 023 | Density + mean-age maps | Per-run (papermill regime) | Whole Baltic · Per subbasin · German waters · Per quarter |
 | 025 | Hex relative-density maps | Per-run (regime + season + radius + member) | Baltic percentage+dilution · German-waters zoom · per origin subbasin |
 | 026 | Hex time-horizon relative-density maps | Per-run (regime + season + radius + member) | Cumulative elapsed-time horizons (30/60/90/180 d), `release_years` pooled · median particle age per hex over the window · area holding 90 % of the cloud at every age-bin edge (CSV) |
-| 026a | 026 per origin subbasin | Per-run (regime + season + radius + member) | One percentage and one dilution figure per origin (HELCOM) subbasin · overview grid of every origin's dilution map on one shared scale per overview horizon (30/180 d) |
+| 026a | 026 per origin subbasin | Per-run (regime + season + radius + member) | One percentage and one occupancy figure per origin (HELCOM) subbasin · overview grid of every origin's occupancy map on one shared scale per overview horizon (30/180 d) |
 | 026b | 026a per origin subbasin and year | Per-run (regime + season + radius + member) | One percentage and one dilution figure per (origin subbasin, release year) |
 | 027 | Hex distance-quantile maps | Per-run (regime + radius + season) | One 1xN panel row, one panel per quantile (0.1/0.5/0.9), the season's releases pooled across `release_years` |
 | 028 | Subbasin connectivity matrices | Per-run (regime + radius + season + member) | Raw residence over the 180 d window · emission fraction per cumulative horizon (30/60/90/180 d) · interannual range |
@@ -132,8 +132,9 @@ absolute `stranded_weight` beside `pct_released`.
 stranded share — is floored a fixed **four decades below
 its peak** (030's discrete bins are fixed outright, see 030): the `exp(−A)` tail of a weighted quantity runs arbitrarily
 far down, and how far depends on the rate-model member, so a percentile floor
-would give every member its own dynamic range. The 025/026 family's
-**dilution** maps, weighted or not, keep the 1st-percentile floor (below).
+would give every member its own dynamic range. 025's and 026b's
+**dilution** maps, weighted or not, keep the 1st-percentile floor (below;
+the occupancy maps have a fixed scale).
 Considered the four-decade floor there too; rejected, dilution divides by
 water area, so its peak sits in near-land hexes with a sliver of water: on
 a survival-weighted surface_stokes JJA test pool (2019–2020) at 180 d the
@@ -143,17 +144,18 @@ a four-decade floor painted more than half the basin the floor colour.
 **Relative density, not counts (025/026 family).** `percentage` =
 100 · weight(hex) / Σ weight over the selected release set (regime, season,
 years, and the age horizon or facet the panel covers) — the share of
-particle-time (survival-weighted particle-time for a member). `dilution` =
-that share per km² of hex water area
-(`water_area_m2` from the 024a key), so a hex that is mostly land is not
-credited with a whole hex of dilution volume; in 026, 026a and 034 it is
-instead normalised by the *released* particle-time (below). Percentage is
+particle-time (survival-weighted particle-time for a member). In 025 and
+026b, `dilution` (colourbar "dilution (% per km² water)") = that share per
+km² of hex water area (`water_area_m2` from the 024a key), so a hex that is
+mostly land is not credited with a whole hex of volume. 026, 026a and 034
+normalise the same column by the *released* particle-time instead and call
+it **occupancy** (below). Percentage is
 linear. Absolute counts are dropped from the headline maps — a count
 is only readable against a release-set size the reader does not have.
 **Sliver mask.** A hex with less than a tenth of its area in water
 (`water_area_m2 < dilution_min_water_fraction · area_m2`, parameter
-default 0.1, in 025/026/026a/026b/034) has NaN dilution and is left blank on
-every dilution map; zero-water hexes are the limiting case. It keeps its
+default 0.1, in 025/026/026a/026b/034) has NaN `dilution` and is left blank on
+every dilution and occupancy map; zero-water hexes are the limiting case. It keeps its
 percentage, and no other product (percentage maps, median age, the 90 %-area
 metric, exports other than the `dilution` column) masks it. Share / area is
 unstable as the area goes to zero: a coastal hex with ~1 km² of water and a few
@@ -166,29 +168,32 @@ survival-weighted surface particle-time at 180 d (572 coastal hexes), the
 0.1 mask about 4 % (bottom 0.8 %). Zero-water hexes hold < 1e-7 of the
 particle-time, so they need no remap.
 The percentage scale saturates at the 99th percentile with an over-range
-colorbar arrow: occupancy is concentrated enough that a few hexes sit two
+colorbar arrow: particle-time is concentrated enough that a few hexes sit two
 decades above the bulk, and scaling to the maximum paints every other hex
 the same dark colour.
 
-**Dilution (026, 026a, 034): released-normalised transfer function.**
-`dilution` = Σ weight in the hex over ages `[0, T)` / (`N_released` · `T`) /
+**Occupancy (026, 026a, 034): released-normalised transfer function.**
+The code calls it `dilution` (column, `dilution_*` parameters, CSV columns,
+filenames); figures, docs and paper call it occupancy. (030's occupancy
+row is a different quantity: % of released drifters in a 10 d snapshot bin.)
+Occupancy = Σ weight in the hex over ages `[0, T)` / (`N_released` · `T`) /
 water area (km²) — the fraction of the released particle-time per km² of
 water. The colourbar calls it the **time-mean occupancy probability (km⁻²)**:
 the probability that a released particle, observed at a random moment of its
-first `T` days, is afloat in that km²; multiplied by a site's released
+first `T` days, is adrift (not stranded) in that km²; multiplied by a site's released
 biomass it gives the mean biomass per km² over `[0, T)` (authors,
-2026-10-27; label 2026-12-07 — considered "residence time", rejected, it
+2026-10-27; label and name 2026-12-07 — considered "residence time", rejected, it
 hides the released denominator). Weight is survival-weighted (`exp(−A)`) for a
 024f member and plain for the counts store. `N_released · T` is the
 age-bin-0 samples of the pooled releases (sentinel targets included; per
 origin in 026a) times `T / age_bin_days`: 024f's exact denominator
 ([survival_occupancy.md](survival_occupancy.md)), held by the counts store
 over `release_hex ≥ 0`. Stranding loss and domain exits therefore lower the
-maps instead of being normalised away, and Σ dilution · area ≤ 1; the runs
+maps instead of being normalised away, and Σ occupancy · area ≤ 1; the runs
 print `remaining / released` per horizon (and per origin). The 90 %-area
 metric (026 → 035) and the median age keep their normalisation over the
 weight present — they describe the shape and age of the cloud that is there.
-One fixed scale for every dilution figure: `BoundaryNorm` from the
+One fixed scale for every occupancy figure: `BoundaryNorm` from the
 parameters `dilution_floor` = 10⁻⁹ to `dilution_top` = 10⁻³ per km² (whole
 decades; 1 per km² would be all released particle-time in one km²), two
 classes per decade, `extend="both"`, tick labels on whole decades, one shared
@@ -196,7 +201,7 @@ colourbar per figure. Every hex with weight is drawn: below the floor in the
 under colour, above the top in the over colour (the lowest and highest class
 colours); white means no particles, or a zero-water or sliver hex (above). Considered
 masking sub-floor hexes; rejected, the 180 d panel then looked as if material
-vanished. The range follows the data: the largest basin-wide dilution is
+vanished. The range follows the data: the largest basin-wide occupancy is
 ~5e-4 per km² (no hex above 10⁻³), while 10⁻⁷
 put 17 % (surface, 180 d) to 32 % (bottom) of
 the in-extent hexes in the under colour and drew the basin interiors as one
@@ -210,7 +215,7 @@ Override: `turbo` sampled discretely (one colour per class) instead
 of the default colormap — six decades must stay distinguishable and read as
 absolute classes. The runs print each panel's share of its weight below the
 floor and above the top. Considered a per-figure
-`LogNorm`; rejected, the same colour meant different dilutions between
+`LogNorm`; rejected, the same colour meant different occupancies between
 figures.
 
 **Sentinel rows.** `release_hex` or `target_hex` of -1 (land-seeded
@@ -231,7 +236,7 @@ contour as a viable-band marker; dropped by the authors.
 where it varies its weighting, inside the figure as a suptitle in plain
 words — `REGIME_LABELS` ("surface + Stokes drift", "bottom", "bottom, bed
 friction") plus "with stranding" (a 024f/024g member) or "without
-stranding" (unweighted): 026 dilution and median age, 026a overviews (before
+stranding" (unweighted): 026 occupancy and median age, 026a overviews (before
 the horizon text), 029 where-stranded and 030 survival maps (regime only:
 both always carry the stranding model), 034 map pair (suptitle: horizon,
 weighting; panel titles: regime), 028 / 038 / 037 as their titles
@@ -397,7 +402,7 @@ elapsed time in `[0, T)`, so panels nest and `T` reads as "by 100 days".
 Each horizon is normalised to its own 100 %, so the panels show how the
 cloud's shape fills in; the concentration trend is read off the colorbars
 and the closing quantile-function plot (each hex's share, log y).
-Percentage and dilution go to separate figures so each map stays readable
+Percentage and occupancy go to separate figures so each map stays readable
 at 180 mm. Horizons must be whole multiples of the store's `age_bin_days`
 and ≤ `max_age_days` — a tighter snapshot means rebuilding 024, not a
 different plot.
@@ -451,11 +456,11 @@ Finer below 100 d, where the class edges are closest; colourbar label `days` (th
 the bounds. **Mask:** a hex is drawn only if its share of the
 window's weight (`percentage`) is at or above the 5th percentile of the
 per-hex shares, zero-water hexes excluded (slivers kept: the sliver mask is
-for dilution maps only). At
+for dilution and occupancy maps only). At
 production (ALL, 2016–2024; surface_stokes at the production member) that
 keeps 10,048 of 10,581 surface and 5,212 of 5,487 bottom hexes, 100.000 % of
-the weight to three decimals. Considered the dilution map's 1st-percentile floor;
-rejected, dilution = share / water area lets near-empty hexes with a sliver
+the weight to three decimals. Considered a 1st-percentile floor on share per
+water area (025's dilution floor); rejected, share / water area lets near-empty hexes with a sliver
 of water through (Elbe and Ems estuary hexes holding 1–213 of 9.2e10
 weight drew as bright isolated dots). The 1st percentile of share still
 keeps two of those three; the 5th drops all of them. Considered an absolute
@@ -476,30 +481,30 @@ the whole domain — it answers "where do propagules *from this subbasin*
 go?". `_outside` (-1) and land-seeded releases are reported, not mapped.
 Each origin is normalised over its own releases (cross-origin totals differ
 by orders of magnitude, so a basin-wide normalisation would wash out the
-smaller sources): a dilution colour is the same time-mean occupancy
+smaller sources): an occupancy colour is the same time-mean occupancy
 probability (km⁻²) of *that origin's* released particles in every panel, on the shared scale; the
 percentage figures are linear to the 99th percentile pooled over a figure's
 panels.
 
 **Overview.** Per horizon in `overview_horizons_days_csv` (default
-`"30,180"`), one figure with every mapped origin's log-dilution map in a
+`"30,180"`), one figure with every mapped origin's log-occupancy map in a
 4-column grid (4 × 4 for the 16 seeding origins) filling the 180 mm width
 (026's `fit_height`, no height cap), panel title = origin
 name, panels in a hard-coded geographic order (Kattegat → The Quark),
 figure
 `OriginSubbasinOverview_<regime>_<season>_r<radius>m_<member|unweighted>_T<h>d_dilution.png`.
 Each panel is still normalised over its own origin and drawn on the shared
-dilution scale, hexes below the floor not drawn. Panels use the
+occupancy scale, hexes below the floor not drawn. Panels use the
 shared extent (the run prints each origin's share of drawn weight outside
 it, and the maximum). One figure-wide horizontal colorbar
 (`panchor=False`, `pad=0.01`). The per-origin
-`OriginSubbasinTimeHorizonMaps_*` figures (percentage and dilution, one
+`OriginSubbasinTimeHorizonMaps_*` figures (percentage and occupancy, one
 figure each, a 2 × 2 horizon grid titled `origin: <name>`) use the same
 layout. Overrides: panel titles at
 `fontsize="medium"` (the longest HELCOM names overrun a 45 mm panel at the
 default `large`); colorbar `pad=0.01` (the default 0.05 is a fraction of
 the whole grid's height, a blank band above the bar). The run also
-prints each origin's share on zero-water and sliver hexes (NaN dilution, not drawn),
+prints each origin's share on zero-water and sliver hexes (NaN occupancy, not drawn),
 apart from the below-floor share.
 
 ## Notebook 026b — per origin subbasin and year (special case)
@@ -519,8 +524,8 @@ is the product's axis.
 
 GeoJSON (EPSG:4326, hex geometry) under `output_root/Exports/<nb>/`, named
 `<nb>_<regime>_<season>_<member|unweighted>[_T<horizon>d][_<origin>][_<year>].geojson`,
-columns `hex_id, weight, percentage, dilution` (026/026a: dilution as
-time-mean occupancy probability, km⁻²) plus `origin_subbasin` /
+columns `hex_id, weight, percentage, dilution` (025/026b: share per km²
+of water; 026/026a: occupancy, time-mean occupancy probability, km⁻²) plus `origin_subbasin` /
 `release_year` where faceted. GeoJSON over GeoTIFF because the hex
 tessellation is vector. 026's median-age export
 `026_medianage_<regime>_<season>_<member|unweighted>.geojson` adds
@@ -620,7 +625,7 @@ cells (the survival-weighted `exp(−A)` tail reaches 1e-25 and would take ~70
 classes; 1–2–5 classes would take ~30 colours over ten decades), decade
 labels thinned to at most eight. Override: `cmap=cmc.batlow` (conda-forge
 `cmcrameri`) on every matrix, because connectivity must not share colours
-with the dilution maps' turbo, and a multi-hue map with monotonic lightness
+with the occupancy maps' turbo, and a multi-hue map with monotonic lightness
 gives more structure between neighbouring classes than viridis. Discrete
 rather than a continuous `LogNorm`: a cell's class reads off the colorbar,
 where a continuous gradient blurs neighbouring decades. Zeros are
@@ -1069,11 +1074,11 @@ plus 024f survocc when weighted), ages `[0, max_age_days)`.
   035, so the line shows through). No ratio-1 reference line (authors): the
   y axis is not forced to include 1, so the ratio's own range fills the
   panel. The ratio is the answer; two absolute lines hide it in their gap.
-- **Map pair** at `map_horizon_days` — 026's percentage and dilution
+- **Map pair** at `map_horizon_days` — 026's percentage and occupancy
   rendering, one figure per view, the two regimes **side by side** (reference
   left) at the full 180 mm width under **one shared norm** and one horizontal
   colourbar below the pair (`aspect=40`, `pad=0.01`), so the same colour is
-  the same value in both; dilution is released-normalised on the shared scale.
+  the same value in both; occupancy is released-normalised on the shared scale.
   The height is a tall seed with the maps' vertical slack measured and cut
   once. The validation cell prints the particle-time the extent cuts off.
 

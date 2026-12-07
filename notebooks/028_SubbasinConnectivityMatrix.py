@@ -486,7 +486,7 @@ def code(c):
 
 # Colormap override (docs/visualisations.md, 028): batlow, multi-hue with
 # monotonic lightness, so neighbouring log classes differ in hue as well as
-# lightness and connectivity reads apart from the dilution maps' turbo.
+# lightness and connectivity reads apart from the occupancy maps' turbo.
 MATRIX_CMAP = cmc.batlow
 
 

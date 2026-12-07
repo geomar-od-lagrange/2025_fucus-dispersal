@@ -1,4 +1,4 @@
-> Implemented 2026-12-07 — docs/visualisations.md "Dilution (026, 026a, 034)" (colourbar label in notebooks/026, 026a, 034; paper Figs 4–9, 12, 14–22 redrawn).
+> Implemented 2026-12-07 — docs/visualisations.md "Occupancy (026, 026a, 034)" (colourbar label in notebooks/026, 026a, 034; paper Figs 4–9, 12, 14–22 redrawn).
 
 # Dilution colourbar: "time-mean occupancy probability"
 
@@ -11,7 +11,7 @@ Considered "residence time" wording (co-author); rejected, it hides the
 released denominator. The value is unchanged:
 Σ weight in hex over ages `[0, T)` / (`N_released` · `T`) / water km² — the
 probability that a released particle, observed at a random moment of its
-first `T` days, is afloat in that km²; × released biomass = mean biomass per
+first `T` days, is adrift (not stranded) in that km²; × released biomass = mean biomass per
 km² over the window. Stranding and exits lower it (Σ · area ≤ 1).
 
 ## Steps
@@ -19,7 +19,7 @@ km² over the window. Stranding and exits lower it (Σ · area ≤ 1).
 1. Label: `COLUMN_LABEL["dilution"]` in 026, 026a, 034; explanatory
    comments / markdown that name the quantity (026a §intro and §Overview,
    026 column list, 034). Sync `.md` / `.ipynb`.
-2. docs/visualisations.md "Dilution (026, 026a, 034)" introduces the term
+2. docs/visualisations.md "Occupancy (026, 026a, 034)" introduces the term
    with its definition; export-column description and 026a paragraph follow.
 3. The parameter / column name `dilution` stays (internal). 025 and 026b
    keep their own `dilution (% per km² water)` (share of present weight per
