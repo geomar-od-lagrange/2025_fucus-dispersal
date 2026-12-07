@@ -172,8 +172,12 @@ print(f"regime={regime}, season={season}, member={member_tag}, window [0, {max_a
 # final size (rationale in docs/visualisations.md).
 FIGURE_WIDTH_IN = 180 / 25.4
 FIGURE_DPI = 300
-# Subbasin border stroke, as on every map of the pipeline (docs/visualisations.md).
-basin_border_lw = 0.52
+# Subbasin borders, the same stroke on every map of the pipeline
+# (docs/visualisations.md): wide enough to read at print size, drawn over
+# every data layer (hexes, cells, release rings) and under the coastline
+# (zorder 3.6) each border ends on.
+basin_border_lw = 1.1
+basin_border_zorder = 3.5
 # Vertical inches a panel needs on top of its map for the horizontal
 # colorbar, the colorbar label and the panel title.
 PANEL_DECORATION_IN = 0.62
@@ -588,10 +592,13 @@ def hex_map(gdf, column, ax, norm, title=None, cbar_label=True):
             # continuous field.
             edgecolor="face", linewidth=0.4, zorder=1,
         )
-    # Override: neutral mid-grey thin subbasin borders (as 029), so a border
-    # reads neither as coastline (black) nor as part of the hex field.
-    basin_borders.plot(ax=ax, color="0.5", linewidth=basin_border_lw, zorder=1.5)
-    coast.plot(ax=ax, color="black", linewidth=0.5, zorder=2)
+    # Override: mid-grey subbasin borders, over the data and under the
+    # coastline, so a border reads neither as coastline (black) nor as part of
+    # the data (constants and rationale at the top).
+    basin_borders.plot(
+        ax=ax, color="0.5", linewidth=basin_border_lw, zorder=basin_border_zorder
+    )
+    coast.plot(ax=ax, color="black", linewidth=0.5, zorder=3.6)
     ax.set_xlim(domain_lon_min, domain_lon_max)
     ax.set_ylim(domain_lat_min, domain_lat_max)
     ax.set_aspect(1 / np.cos(np.radians(0.5 * (domain_lat_min + domain_lat_max))))

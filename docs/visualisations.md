@@ -311,11 +311,26 @@ DPI. Placement by family:
 **Subbasin borders on every map; codes on 033 only.** Every hex map draws
 `output_root/SubbasinBorders/subbasin_borders.geojson`, built once by
 [`006_BuildSubbasinBorders`](../notebooks/006_BuildSubbasinBorders.py); see
-"Subbasin borders" below. Override: `color="0.5"`, `linewidth=0.52`
-(`basin_border_lw`), so a border reads neither as coastline (black) nor as
-part of the hex field; 0.52 is 1.3× the former hairline so it survives print.
-`zorder=1.5`, above the hexes and below the coastline (2) (025–037; 036's
-category map draws borders at 2 under its coastline at 3). The subbasin
+"Subbasin borders" below. Override, the same two constants in every map
+notebook (025–037): `color="0.5"`, `linewidth=basin_border_lw` = 1.1 pt,
+`zorder=basin_border_zorder` = 3.5, so a border reads neither as coastline
+(black) nor as part of the data, and guides the eye across the field.
+
+| layer | zorder |
+|---|---|
+| hexes / release cells | 1 |
+| 033 release rings | 3 |
+| subbasin borders | 3.5 |
+| coastline (0.5 pt black) | 3.6 |
+| 033 codes and key | 4 |
+
+Over every data layer: under the hexes or the release rings a border
+vanishes in a busy field. Under the coastline: each border ends on it, and a
+wider grey stroke on top would nick the black coast at every landfall.
+1.1 pt (≈ 0.26 mm at the article's ~0.67× print scale) won a side-by-side of
+0.8 / 1.1 / 1.5 pt on 026's surface member map: 0.8 still drowns in the
+mid-tone hexes, 1.5 outweighs the coastline. Inset colorbars are their own
+axes and unaffected. The subbasin
 codes, their code → name key and the release sites are on the 033 reference
 map only, so every other map stays readable and the paper's reference figure
 stands alone.
@@ -1174,9 +1189,9 @@ right-hand panel on its own at the full page width.
   latitude, so a hue and its tint go to a southern and a northern basin,
   never to neighbours. Considered `tab20` in its native order; rejected, it
   puts each hue next to its tint and adjacent basins would read as one.
-- **Override: subbasin borders** in mid-grey (`"0.5"`) at `linewidth=0.52`
-  (029's width), so a border reads neither as coastline (black, as 025–033)
-  nor as a category fill. No subbasin codes: the legend names the subbasins.
+- **Override: subbasin borders** in mid-grey (`"0.5"`), width and zorder
+  as on every map ("Subbasin borders on every map"), over the cell fills and
+  under the coastline. No subbasin codes: the legend names the subbasins.
 - **Land-share panel**: default colormap, fixed `Normalize(0, 100)`, colorbar
   right of the map (027/033 placement for the tall Baltic crop). The
   single-panel copy is one map at the full page width with the

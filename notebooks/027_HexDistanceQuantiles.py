@@ -110,8 +110,12 @@ quantile_levels = [float(x) for x in quantile_levels_csv.split(",")]
 # (rationale in docs/visualisations.md).
 FIGURE_WIDTH_IN = 180 / 25.4
 FIGURE_DPI = 300
-# Subbasin border stroke, as on every map of the pipeline (docs/visualisations.md).
-basin_border_lw = 0.52
+# Subbasin borders, the same stroke on every map of the pipeline
+# (docs/visualisations.md): wide enough to read at print size, drawn over
+# every data layer (hexes, cells, release rings) and under the coastline
+# (zorder 3.6) each border ends on.
+basin_border_lw = 1.1
+basin_border_zorder = 3.5
 
 figure_dir = output_root / "Figures" / "027"
 figure_dir.mkdir(parents=True, exist_ok=True)
@@ -234,11 +238,14 @@ def hex_value_plot(gdf, ax, extent, column, title=None, coast=None, borders=None
             edgecolor="face", linewidth=hex_seam_lw, zorder=1,
         )
     if borders is not None:
-        # Override: neutral mid-grey thin subbasin borders (as 029), so a border
-        # reads neither as coastline (black) nor as part of the hex field.
-        borders.plot(ax=ax, color="0.5", linewidth=basin_border_lw, zorder=1.5)
+        # Override: mid-grey subbasin borders, over the data and under the
+        # coastline, so a border reads neither as coastline (black) nor as part of
+        # the data (constants and rationale at the top).
+        borders.plot(
+            ax=ax, color="0.5", linewidth=basin_border_lw, zorder=basin_border_zorder
+        )
     if coast is not None:
-        coast.plot(ax=ax, color="black", linewidth=0.5, zorder=2)
+        coast.plot(ax=ax, color="black", linewidth=0.5, zorder=3.6)
     lon_min_, lon_max_, lat_min_, lat_max_ = extent
     ax.set_xlim(lon_min_, lon_max_)
     ax.set_ylim(lat_min_, lat_max_)

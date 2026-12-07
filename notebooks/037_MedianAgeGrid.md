@@ -112,8 +112,12 @@ export_dir = output_root / "Exports" / "026"
 # docs/visualisations.md).
 FIGURE_WIDTH_IN = 180 / 25.4
 FIGURE_DPI = 300
-# Subbasin border stroke, as on every map of the pipeline (docs/visualisations.md).
-basin_border_lw = 0.52
+# Subbasin borders, the same stroke on every map of the pipeline
+# (docs/visualisations.md): wide enough to read at print size, drawn over
+# every data layer (hexes, cells, release rings) and under the coastline
+# (zorder 3.6) each border ends on.
+basin_border_lw = 1.1
+basin_border_zorder = 3.5
 
 # 026's median-age classes: the default colormap, discretised into eleven
 # classes, finer below 100 d; no over class (a median of ages < 180 d cannot
@@ -253,10 +257,13 @@ def hex_map(gdf, column, ax, norm, cmap):
         # continuous field.
         edgecolor="face", linewidth=0.4, zorder=1,
     )
-    # Override: neutral mid-grey thin subbasin borders (as 029), so a border
-    # reads neither as coastline (black) nor as part of the hex field.
-    basin_borders.plot(ax=ax, color="0.5", linewidth=basin_border_lw, zorder=1.5)
-    coast.plot(ax=ax, color="black", linewidth=0.5, zorder=2)
+    # Override: mid-grey subbasin borders, over the data and under the
+    # coastline, so a border reads neither as coastline (black) nor as part of
+    # the data (constants and rationale at the top).
+    basin_borders.plot(
+        ax=ax, color="0.5", linewidth=basin_border_lw, zorder=basin_border_zorder
+    )
+    coast.plot(ax=ax, color="black", linewidth=0.5, zorder=3.6)
     ax.set_xlim(extent_lon_min, extent_lon_max)
     ax.set_ylim(extent_lat_min, extent_lat_max)
     # Top anchor: spare cell height falls under the map while fit_height

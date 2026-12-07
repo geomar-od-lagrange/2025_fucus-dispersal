@@ -97,6 +97,12 @@ zarr_dir = output_root / "Trajectories" / land_regime / str(land_release_year)
 # panels land in the manuscript at their final size (docs/visualisations.md).
 FIGURE_WIDTH_IN = 180 / 25.4
 FIGURE_DPI = 300
+# Subbasin borders, the same stroke on every map of the pipeline
+# (docs/visualisations.md): wide enough to read at print size, drawn over
+# every data layer (hexes, cells, release rings) and under the coastline
+# (zorder 3.6) each border ends on.
+basin_border_lw = 1.1
+basin_border_zorder = 3.5
 # Vertical inches under the two maps for the subbasin legend (17 entries in
 # three columns) and the panel titles.
 LEGEND_IN = 1.45
@@ -265,10 +271,13 @@ colour = dict(zip(order, palette)) | {subbasin_name[-1]: cycle[GREY]}
 def backdrop(ax):
     """Subbasin borders, coastline, extent and aspect on a plain lon/lat
     axis (everything is EPSG:4326, so nothing is reprojected)."""
-    # Override: neutral mid-grey thin borders (029's width), so a subbasin
-    # border reads neither as coastline (black) nor as one of the category fills.
-    basin_borders.plot(ax=ax, color="0.5", linewidth=0.52, zorder=2)
-    coast.plot(ax=ax, color="black", linewidth=0.5, zorder=3)
+    # Override: mid-grey subbasin borders, over the data and under the
+    # coastline, so a border reads neither as coastline (black) nor as part of
+    # the data (constants and rationale at the top).
+    basin_borders.plot(
+        ax=ax, color="0.5", linewidth=basin_border_lw, zorder=basin_border_zorder
+    )
+    coast.plot(ax=ax, color="black", linewidth=0.5, zorder=3.6)
     ax.set_xlim(lon_min, lon_max)
     ax.set_ylim(lat_min, lat_max)
     ax.set_aspect(1 / np.cos(np.radians(0.5 * (lat_min + lat_max))))

@@ -209,8 +209,12 @@ hex_seam_lw = 1.1 * 72 / FIGURE_DPI
 # map height-limited and narrower than the page, and fit_height keeps that; a
 # tall one only adds a band that fit_height cuts away.
 MAP_DECOR_IN = 1.5
-# Subbasin border stroke on every map (docs/visualisations.md).
-basin_border_lw = 0.52
+# Subbasin borders, the same stroke on every map of the pipeline
+# (docs/visualisations.md): wide enough to read at print size, drawn over
+# every data layer (hexes, cells, release rings) and under the coastline
+# (zorder 3.6) each border ends on.
+basin_border_lw = 1.1
+basin_border_zorder = 3.5
 # Subbasin code labels: small enough to sit inside the narrow western
 # subbasins at 180 mm page width, large enough to read in print.
 basin_label_fontsize = 6
@@ -506,11 +510,13 @@ def hex_map(gdf, ax, norm=None, title=None, label=None):
             | ({"label": label} if label else {}),
             edgecolor="face", linewidth=hex_seam_lw, zorder=1,
         )
-    # Override: neutral mid-grey thin subbasin borders (as 036), under the
+    # Override: mid-grey subbasin borders, over the data and under the
     # coastline, so a border reads neither as coastline (black) nor as part of
-    # the hex field.
-    basin_borders.plot(ax=ax, color="0.5", linewidth=basin_border_lw, zorder=1.5)
-    coast.plot(ax=ax, color="black", linewidth=0.5, zorder=2)
+    # the data (constants and rationale at the top).
+    basin_borders.plot(
+        ax=ax, color="0.5", linewidth=basin_border_lw, zorder=basin_border_zorder
+    )
+    coast.plot(ax=ax, color="black", linewidth=0.5, zorder=3.6)
     ax.set_xlim(extent[0], extent[1])
     ax.set_ylim(extent[2], extent[3])
     ax.set_aspect(1 / np.cos(np.radians(0.5 * (extent[2] + extent[3]))))
