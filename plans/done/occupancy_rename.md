@@ -1,7 +1,9 @@
+> Implemented 2026-12-07 — [docs/visualisations.md](../../docs/visualisations.md) "Occupancy (026, 026a, 034)"; no figure text changed, no reruns.
+
 # Occupancy: name and definition of the released-normalised maps
 
 Authors 2026-12-07 (final), following
-[dilution_label.md](done/dilution_label.md):
+[dilution_label.md](dilution_label.md):
 
 A. In the definition "probability that a released particle, observed at a
    random moment of its first `T` days, is afloat in that km²", "afloat"
