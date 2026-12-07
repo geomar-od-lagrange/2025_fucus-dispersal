@@ -1178,9 +1178,13 @@ no parquet; it runs after 026 (every regime it draws) and 029
   at which the four line markers are told apart in print; the page is 240 mm
   high (the A4-float cap) to give the swarms room. `warn_thresh=0`, and the
   points seaborn cannot place (put at the swarm's edge) are counted per
-  swarm and printed. Height does not cure the 10 d stranding swarm: 72 of its
-  108 points (bottom and bed-friction regimes) lie within a few % of zero, so
-  ~40 % stay unplaced at 240 mm and ~22 % even at 400 mm.
+  swarm and printed; seaborn puts them at the swarm's edges. Height does not
+  cure the 10 d stranding swarm: 72 of its 108 points (bottom and
+  bed-friction regimes) lie within a few % of zero. Swarms with unplaced
+  points (worst: stranded 10 d): 9 at 210 mm (41.7 %), 8 at 240 mm (38.9 %),
+  7 at 270 mm (34.3 %), 6 at 300 mm (29.6 %), 3 at 400 mm (22.2 %). The
+  authors accepted the edge pile-up at 240 mm (2026-12-07) over a log or
+  broken axis, dropping 10 d, or markers below 4.5 pt.
 - **y axes**: (a) from 0, top at the next 10 % above 1.1 × the maximum;
   (b) from 250 km (the √area minimum is ~260 km; from zero the swarms would
   squeeze into the top half), top at the next 50 km above the maximum.

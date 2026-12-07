@@ -1,5 +1,7 @@
 # Fig 3: season × release-year swarms (035 `layout = "seasons"`)
 
+Implemented: [docs/visualisations.md](../../docs/visualisations.md) "Notebook 035" (season figure: swarms, line-drawn season markers, 180 × 240 mm; unplaced points accepted by the authors).
+
 Author decision 2026-12-07 (final). Scope: 035 `layout = "seasons"` only
 (paper Fig 3, `r4_r1_seasons.png`). The `regimes` layout (Fig 2) is a
 separate code branch and must stay byte-identical.
@@ -46,7 +48,7 @@ separate code branch and must stay byte-identical.
   `\todo{}` at printed text that refers to the old row layout (none found by
   grep: Fig 3 is only referenced by its label).
 
-## Status (2026-12-07): open — the placement target cannot be met
+## Status (2026-12-07): the placement target cannot be met — accepted
 
 Implemented in 035 (seasons layout) at 4.5 pt and 180 × 240 mm. The
 "at most one swarm with unplaced points" target is out of reach by page
@@ -64,4 +66,5 @@ height alone (`warn_thresh=0`, counted per swarm of 108 points,
 Cause: 72 of the 10 d stranding swarm's points (bottom, bed-friction) lie
 within a few % of zero on a 0–90 % axis. Paper Fig 3 not replaced; author
 decision needed (e.g. log or broken y for (a), drop 10 d, accept the
-crowding, smaller markers). Move to plans/done/ once decided.
+crowding, smaller markers). Authors (2026-12-07): accept the crowding,
+ship 240 mm (job 25152245, code af0bbd7).
