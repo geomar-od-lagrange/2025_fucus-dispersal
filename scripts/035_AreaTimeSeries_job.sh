@@ -25,8 +25,10 @@ set -euo pipefail
 season="${1:-ALL}"
 hex_radius="${2:-6000}"
 member="${3:-step_wc0p1_ts3_tcinf_tf1_tw0_b750}"
-# "regimes" (one season, one line per regime) or "seasons" (the four release
-# seasons as lines, one row per regime; season is then ignored).
+# "regimes" (one season, one line per regime) or "seasons" (one swarm per
+# checkpoint, one point per regime × release season × release year; season is
+# then ignored; also reads 029's per-year curves
+# Exports/029/stranded_curve_by_year_*.csv).
 layout="${4:-regimes}"
 output_root=/gxfs_work/geomar/smomw122/2025_fucus_dispersal_outputs
 

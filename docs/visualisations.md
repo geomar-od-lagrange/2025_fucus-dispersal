@@ -27,7 +27,7 @@ listed here should be dropped.
 | 032 | None — selects, numbers and downscales other notebooks' PNGs | Selection (primary + comparison regime) | Tables A–G · one curated reading order over 025–031 |
 | 033 | Hex shoreline-type map + stranding-vs-substrate panels | Per-run (regime + radius + season + member pair) | Flat fraction per hex (reference map: subbasin codes, key, release sites) · coastline length per hex · stranded weight vs. flat fraction for the production and the substrate-inert member |
 | 034 | Bed-friction comparison | Two regimes (`bottom` vs `bottom_ub49`) + season + radius | Area / √area holding 90 % of particle-time at 30/60/90/180 d, `release_years` pooled and per year · √area ratio friction / no friction vs. horizon with interannual band · side-by-side map pair at 90 d · stranded % table (production 024e member) |
-| 035 | Stranding + area time series | Overlaid (one line per regime, each at its 026 weighting tag) + season | Two stacked panels vs. age / horizon, every age-bin edge: stranded % (029's CSV per regime) · √area holding 90 % of particle-time with the area on a secondary axis (026's CSVs); pooled line + per-year min–max band |
+| 035 | Stranding + area time series | Overlaid (one line per regime, each at its 026 weighting tag) + season | Two stacked panels vs. age / horizon, every age-bin edge: stranded % (029's CSV per regime) · √area holding 90 % of particle-time with the area on a secondary axis (026's CSVs); pooled line + per-year min–max band; `seasons` layout: the same two quantities as swarms at 10–180 d, one point per regime × season × release year |
 | 036 | Seeding map | Regime-free (one radius) | The 872 release cells by HELCOM subbasin · land-seeded share per cell |
 | 037 | Median-age grid | Regimes as rows + season | Median particle age per hex, with \| without stranding, from 026's GeoJSONs |
 | 038 | Emission-fraction grid | Per-run (regime + season) | 2×2: with \| without stranding × age < 30 \| < 180 d, from 028's CSVs |
@@ -1114,7 +1114,8 @@ axis, 029's stranding curve and 026's area exports
 `Exports/026/026_areas_<regime>_<season>_<tag>.csv` for several regimes —
 "how much has stranded, and how much water holds the cloud, by T". CSV only,
 no parquet; it runs after 026 (every regime it draws) and 029
-(`Exports/029/stranded_curve_<regime>_<season>_<stranded_member>.csv`, one per regime).
+(`Exports/029/stranded_curve_<regime>_<season>_<stranded_member>.csv`, one per regime); the `seasons` layout reads instead the per-year
+`stranded_curve_by_year_<regime>_<season>_<stranded_member>.csv`).
 
 | parameter | default | |
 |---|---|---|
@@ -1123,6 +1124,7 @@ no parquet; it runs after 026 (every regime it draws) and 029
 | `season` | `ALL` | one release season per figure |
 | `layout` | `regimes` | `regimes`: the figure below for `season`; `seasons`: the season figure (`season` ignored) |
 | `area_quantile` | 0.9 | must be a `q` the CSV holds, else it raises |
+| `checkpoints_csv` | `10,30,60,90,120,150,180` | `seasons` layout: the swarm ages (d); one missing from an export raises |
 | `hex_radius` | 6000 | labels the figure only; the CSV names carry no radius |
 
 - **Two panels stacked** on one shared x axis "age / horizon T (d)", 180 mm ×
@@ -1152,15 +1154,36 @@ no parquet; it runs after 026 (every regime it draws) and 029
   the same colour at `alpha=0.3`. The pooled area can sit outside the band: it
   ranks the summed weights, which spread over more hexes than any one year's.
 - **Season figure** (`layout = "seasons"`,
-  `Figures/035/AreaTimeSeries_seasons_r<radius>m.png`, 180 mm square): one
-  row per regime (`REGIME_LABELS` in the y label), (left) stranded % against
-  age and (right) √area holding `q` against horizon, one line per release
-  season (DJF, MAM, JJA, SON in default-cycle order), one legend in the empty
-  lower right of the top-right panel. Lines only: four interannual bands per
-  panel hide the lines; the range is in the regimes figure and HEADLINE
-  tables. y from zero, rows share each column's range. Considered a separate
-  notebook; rejected, it would copy the CSV reading for one regrouping of
-  the same inputs.
+  `Figures/035/AreaTimeSeries_seasons_r<radius>m.png`, 180 × 240 mm): two
+  stacked panels, (a) stranded % against age, (b) √area holding `q` against
+  horizon, at the `checkpoints_csv` ages (10, 30, 60, 90, 120, 150, 180 d) on a
+  categorical x axis. One `seaborn.swarmplot` per checkpoint holds every
+  point (no dodge): one per regime × release season × release year, (a) from
+  029's `stranded_curve_by_year_<regime>_<season>_<member>.csv`, (b) from 026's
+  per-year rows (`scope` ≠ `pooled`); 3 × 4 × 9 = 108 points per swarm.
+  Colour = regime (default cycle, as above). Considered lines per season
+  (one row per regime); rejected, they show only the pooled value, the swarm
+  shows the interannual spread of every season in two panels. Considered a
+  dodged swarm per regime; rejected, a merged swarm keeps the regimes'
+  ranking on one column per checkpoint.
+- **Override: season by line-drawn marker.** seaborn's swarm has no `style`,
+  so the figure is drawn once (seaborn lays the swarm out at draw time), every
+  point mapped back to its row (the swarm moves x only) and redrawn with
+  `MarkerStyle(m, fillstyle="none")`: DJF `x`, MAM `+`, JJA open `o`, SON open
+  `^` — all line-drawn at one default stroke width, so no season reads as
+  heavier. The season key is drawn in a neutral grey (`color="0.2"`): a cycle
+  colour would read as a regime. Two legend rows above the panels (regimes,
+  seasons): the swarms fill every corner of both axes.
+- **Override: marker size and page height.** Markers 4.5 pt, the smallest
+  at which the four line markers are told apart in print; the page is 240 mm
+  high (the A4-float cap) to give the swarms room. `warn_thresh=0`, and the
+  points seaborn cannot place (put at the swarm's edge) are counted per
+  swarm and printed. Height does not cure the 10 d stranding swarm: 72 of its
+  108 points (bottom and bed-friction regimes) lie within a few % of zero, so
+  ~40 % stay unplaced at 240 mm and ~22 % even at 400 mm.
+- **y axes**: (a) from 0, top at the next 10 % above 1.1 × the maximum;
+  (b) from 250 km (the √area minimum is ~260 km; from zero the swarms would
+  squeeze into the top half), top at the next 50 km above the maximum.
 - **Missing export** — a regime whose area CSV is absent is printed as
   `MISSING:` and left out (a one-regime interim still draws); no area CSV at
   all raises, and so does a missing stranding curve (panel (a) would

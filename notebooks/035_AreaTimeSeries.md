@@ -30,7 +30,11 @@ Reads only CSV exports — no parquet, no Dask: 026's
 `Exports/026/026_areas_<regime>_<season>_<tag>.csv`, each regime at its own
 weighting tag (a 024f rate-model member, or `unweighted` for the 024
 counts), and 029's `Exports/029/stranded_curve_<regime>_<season>_<member>.csv`
-per regime. Runs after 026 and 029 for every regime it draws.
+per regime. Runs after 026 and 029 for every regime it draws. The
+`seasons` layout (one swarm per checkpoint, one point per regime × season ×
+release year) reads instead 029's per-release-year curves
+`Exports/029/stranded_curve_by_year_<regime>_<season>_<member>.csv` and 026's
+per-year area rows.
 
 `pooled` (every release year summed) is the line; the per-release-year
 min–max of the same reduction is the shaded band. A pooled value need not
@@ -39,11 +43,14 @@ average of yearly areas.
 
 ```python
 import itertools
+import warnings
 from pathlib import Path
 
 import numpy as np
 import pandas as pd
 import matplotlib.pyplot as plt
+import seaborn as sns
+from matplotlib.markers import MarkerStyle
 ```
 
 # Parameters
@@ -64,9 +71,13 @@ stranded_member = "step_wc0p1_ts3_tcinf_tf1_tw0_b750"
 # Release season: DJF, MAM, JJA, SON or ALL.
 season = "ALL"
 # Figure layout: "regimes" draws `season`, one line per regime (stranded %,
-# √area with the area on a secondary axis); "seasons" draws the four release seasons as lines, one row
-# per regime (stranded %, √area), and ignores `season`.
+# √area with the area on a secondary axis); "seasons" draws one swarm per
+# checkpoint with one point per regime × release season × release year
+# (stranded %, √area), and ignores `season`.
 layout = "regimes"
+# Checkpoints (d) of the "seasons" layout: age / horizon T, each one an
+# age-bin edge both exports hold.
+checkpoints_csv = "10,30,60,90,120,150,180"
 # Share of the particle-time whose holding area is drawn; must be one of the
 # q values 026 exported.
 area_quantile = 0.9
@@ -84,6 +95,7 @@ if layout not in LAYOUTS:
 # The seasons the run reads: one, or the four release seasons.
 read_seasons = [season] if layout == "regimes" else ["DJF", "MAM", "JJA", "SON"]
 regimes = [r.strip() for r in regimes_csv.split(",") if r.strip()]
+checkpoints = [int(c) for c in checkpoints_csv.split(",") if c.strip()]
 tags = [t.strip() for t in tags_csv.split(",") if t.strip()]
 if len(regimes) != len(tags):
     raise ValueError(f"{len(regimes)} regimes {regimes} but {len(tags)} tags {tags}")
@@ -166,6 +178,31 @@ if not stranded:
         f"none of the 029 stranding curves exist: {[str(p) for p in stranded_missing]}"
     )
 ```
+
+# Read the 029 per-release-year stranding curves (`seasons` layout)
+
+One CSV per regime and season, columns `age_days, release_year,
+stranded_pct`, one row per age and release year (`#` provenance lines) —
+the points of the season figure's panel (a). Missing CSVs are reported and
+left out as above.
+
+```python
+if layout == "seasons":
+    frames = []
+    for regime, s in itertools.product(regimes, read_seasons):
+        path = stranded_dir / f"stranded_curve_by_year_{regime}_{s}_{stranded_member}.csv"
+        if not path.exists():
+            stranded_missing.append(path)
+            print(f"MISSING: {path} — {regime} ({s}) per-year stranding is NOT drawn; run 029 for it")
+            continue
+        frames.append(pd.read_csv(path, comment="#").assign(regime=regime, season=s))
+    if not frames:
+        raise FileNotFoundError("none of the 029 per-release-year stranding curves exist")
+    stranded_by_year = pd.concat(frames, ignore_index=True)
+    print(f"per-year stranding: {len(frames)} curves, release years "
+          f"{sorted(stranded_by_year['release_year'].unique())}")
+```
+
 # Pooled value and interannual range
 
 Per regime and horizon: the pooled value and the min–max over the release
@@ -308,46 +345,112 @@ if layout == "regimes":
 
 # Season figure
 
-`layout = "seasons"`: one row per regime, two columns, (left) stranded %
-against age and (right) `√area` holding `q` against horizon; one line per
-release season, colour by season from the default cycle (DJF, MAM, JJA,
-SON in cycle order). Lines only, no interannual band: four overlapping
-bands per panel hide the lines, and the range is in the "regimes" figure
-and the HEADLINE tables. y from zero, one y range per column so the
-regimes compare by eye. The regime names the row (y label), one legend in
-the top-right panel's empty lower part names the seasons, panel letters
-top right. Same
-180 mm square page as the "regimes" figure.
+`layout = "seasons"`: two stacked panels, (a) stranded % of released against
+age, (b) `√area` holding `q` against horizon, at the `checkpoints` on a
+categorical x axis. One swarm per checkpoint holds every point of that
+checkpoint (no dodge): one point per regime × release season × release year
+(029's per-year curves; 026's per-year rows), colour = regime (default cycle
+by position in `regimes_csv`, as in the "regimes" figure). seaborn lays the
+swarm out at draw time, so the figure is drawn once with its final size,
+y ranges and legends; every point is then mapped back to its row (the swarm
+moves x only: same regime, checkpoint and `y`) and redrawn at its swarm
+position with its season's line-drawn marker (DJF ×, MAM +, JJA open ○, SON
+open △, one stroke width), the seaborn collections hidden. `warn_thresh=0`:
+seaborn warns for every swarm that has points it cannot place (put at the
+swarm's edge); the unplaced points are counted per swarm and printed. Two
+legend rows above the panels: regimes (colour), seasons (marker). y: (a)
+from zero, (b) from 250 km (the √area minimum is above it), each top at a
+round value above the highest point. Panel letters top right.
 
 ```python
 if layout == "seasons":
-    season_colors = dict(zip(read_seasons, colors))
-    fig, axes = plt.subplots(
-        len(regimes), 2, sharex="col", sharey="col", layout="constrained", squeeze=False
-    )
-    fig.set_size_inches(FIGURE_WIDTH_IN, FIGURE_WIDTH_IN)
-    drawn_pairs = set(table.index.droplevel("horizon_days"))
-    for row, regime in enumerate(regimes):
-        ax_s, ax_l = axes[row]
-        for s in read_seasons:
-            if (regime, s) in stranded:
-                curve = stranded[(regime, s)]
-                ax_s.plot(curve.index, curve["stranded_pct"], marker="o",
-                          color=season_colors[s], label=s)
-            if (regime, s) in drawn_pairs:
-                t = table.loc[(regime, s)]
-                ax_l.plot(t.index, t["length_km"], marker="o", color=season_colors[s], label=s)
-        ax_s.set_ylabel(f"{REGIME_LABELS.get(regime, regime)}\nstranded (% of released)")
-        ax_l.set_ylabel(f"√area holding {100 * area_quantile:g} % (km)")
-    # From zero with headroom for the panel letters, as in the "regimes"
-    # figure; the rows share each column's y range.
-    for col in range(2):
-        axes[0, col].set_ylim(0, 1.2 * axes[0, col].get_ylim()[1])
-    for ax, letter in zip(axes.flat, "abcdefghij"):
+    SEASON_MARKERS = {"DJF": "x", "MAM": "+", "JJA": "o", "SON": "^"}
+    # Swarm marker size (pt): the smallest that reads in print at 180 mm.
+    MARKER_PT = 4.5
+    # Page height (mm): grown from 210 mm towards the A4-float cap to place
+    # more swarm points at MARKER_PT; the 10 d stranding swarm stays
+    # crowded at any page height (rationale in docs/visualisations.md).
+    SEASONS_HEIGHT_MM = 240
+    SWARM_HALF_WIDTH = 0.4  # seaborn's swarm width 0.8 of a category, halved
+    regime_colors = {r: regime_color(r) for r in regimes}
+
+    area_pts = areas[(areas["scope"] != "pooled") & areas["horizon_days"].isin(checkpoints)]
+    stranded_pts = stranded_by_year[stranded_by_year["age_days"].isin(checkpoints)]
+    for name, pts, x in [("026 area", area_pts, "horizon_days"),
+                         ("029 per-year stranding", stranded_pts, "age_days")]:
+        absent = sorted(set(checkpoints) - set(pts[x]))
+        if absent:
+            raise ValueError(f"{name} exports hold no rows at checkpoints {absent} d")
+    stranded_top = 10 * np.ceil(1.1 * stranded_pts["stranded_pct"].max() / 10)
+    length_top = 50 * (area_pts["length_km"].max() // 50 + 1)
+    SWARM_PANELS = [
+        (stranded_pts, "age_days", "stranded_pct", (0, stranded_top),
+         "age (d)", "stranded (% of released)"),
+        (area_pts, "horizon_days", "length_km", (250, length_top),
+         "horizon T (d)", f"√area holding {100 * area_quantile:g} % (km)"),
+    ]
+
+    fig, axes = plt.subplots(2, 1, layout="constrained")
+    # Print-ready width; page height per SEASONS_HEIGHT_MM above.
+    fig.set_size_inches(FIGURE_WIDTH_IN, SEASONS_HEIGHT_MM / 25.4)
+    for ax, letter, (pts, x, y, ylim, xlabel, ylabel) in zip(axes, "ab", SWARM_PANELS):
+        # Final y range before the draw: the swarm is laid out in display units.
+        ax.set_ylim(*ylim)
+        sns.swarmplot(data=pts, x=x, y=y, order=checkpoints, hue="regime",
+                      hue_order=regimes, palette=regime_colors, dodge=False,
+                      size=MARKER_PT, warn_thresh=0, legend=False, ax=ax)
+        ax.set_xlabel(xlabel)
+        ax.set_ylabel(ylabel)
         ax.text(0.99, 0.96, f"({letter})", transform=ax.transAxes, ha="right", va="top")
-    axes[0, 1].legend(loc="lower right")
-    axes[-1, 0].set_xlabel("age (d)")
-    axes[-1, 1].set_xlabel("horizon T (d)")
+    fig.legend(
+        handles=[plt.Line2D([], [], ls="", marker="o", color=regime_colors[r],
+                            label=REGIME_LABELS.get(r, r)) for r in regimes],
+        loc="outside upper center", ncols=len(regimes),
+    )
+    # A neutral grey for the season key: any cycle colour would read as a regime.
+    axes[0].legend(
+        handles=[plt.Line2D([], [], ls="", marker=m, fillstyle="none", color="0.2", label=s)
+                 for s, m in SEASON_MARKERS.items()],
+        loc="lower center", bbox_to_anchor=(0.5, 1.0), ncols=len(SEASON_MARKERS),
+    )
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always")
+        fig.canvas.draw()  # final layout; seaborn places the swarms here
+    n_warned = sum("cannot be placed" in str(w.message) for w in caught)
+
+    color_regime = {tuple(np.round(plt.matplotlib.colors.to_rgba(c), 4)): r
+                    for r, c in regime_colors.items()}
+    unplaced = []
+    for ax, (pts, x, y, *_) in zip(axes, SWARM_PANELS):
+        placed = []
+        for coll in list(ax.collections):
+            offsets = coll.get_offsets()
+            if len(offsets) == 0:
+                continue
+            coll.set_visible(False)
+            for (ox, oy), fc in zip(offsets, coll.get_facecolors()):
+                checkpoint = checkpoints[int(round(ox))]
+                regime = color_regime[tuple(np.round(fc, 4))]
+                sub = pts[(pts[x] == checkpoint) & (pts["regime"] == regime)]
+                dist = (sub[y] - oy).abs()
+                if dist.min() > 1e-9:
+                    raise ValueError(f"{regime} {checkpoint} d: swarm point {oy} matches no row")
+                placed.append((dist.idxmin(), ox))
+                unplaced.append((y, checkpoint, abs(ox - round(ox)) >= SWARM_HALF_WIDTH - 1e-9))
+        index, xpos = zip(*placed)
+        if len(set(index)) != len(pts):
+            raise ValueError(f"{y}: {len(set(index))} rows matched of {len(pts)}")
+        drawn_pts = pts.loc[list(index)].assign(xpos=xpos)
+        for (regime, s), g in drawn_pts.groupby(["regime", "season"]):
+            ax.scatter(g["xpos"], g[y], marker=MarkerStyle(SEASON_MARKERS[s], fillstyle="none"),
+                       color=regime_colors[regime], s=MARKER_PT ** 2)
+
+    unplaced = pd.DataFrame(unplaced, columns=["panel", "checkpoint", "unplaced"])
+    per_swarm = unplaced.groupby(["panel", "checkpoint"])["unplaced"].agg(["sum", "size"])
+    per_swarm["pct"] = 100 * per_swarm["sum"] / per_swarm["size"]
+    print(f"page 180 × {SEASONS_HEIGHT_MM} mm, markers {MARKER_PT} pt; seaborn warned for "
+          f"{n_warned} swarm(s); swarms with unplaced points:")
+    print(per_swarm[per_swarm["sum"] > 0].round(1).to_string() if per_swarm["sum"].any() else "  none")
     fig_path = figure_dir / f"AreaTimeSeries_seasons_r{hex_radius}m.png"
     fig.savefig(fig_path, dpi=FIGURE_DPI)
     print(f"wrote {fig_path}")
