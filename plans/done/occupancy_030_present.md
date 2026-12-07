@@ -1,7 +1,9 @@
+> Implemented 2026-12-07 — [docs/visualisations.md](../../docs/visualisations.md) "Notebook 030", [docs/survival_occupancy.md](../../docs/survival_occupancy.md); 030 paper units rerun (jobs 25151695–25151697, code c558766).
+
 # 030: "present" row label; occupancy-name review nits
 
 Authors 2026-12-07 (final), following
-[occupancy_rename.md](done/occupancy_rename.md): "occupancy" now names the
+[occupancy_rename.md](occupancy_rename.md): "occupancy" now names the
 released-normalised map family of 026/026a/034. 030's top row (% of released
 drifters present per hex in a 10-day snapshot bin) is a different quantity
 and must not carry that name.
