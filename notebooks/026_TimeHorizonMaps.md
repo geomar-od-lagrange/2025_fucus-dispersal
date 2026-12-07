@@ -410,7 +410,7 @@ particle-time `released` of the same release set and horizon.
 Hexes with less than `dilution_min_water_fraction` of their area in water
 get no `dilution` and stay blank on the occupancy maps: zero-water hexes
 (all land in the BSH coastline, yet a sub-grid trajectory position fell
-inside) and slivers, whose tiny water area makes share / area unstable.
+inside) and slivers, whose tiny water area makes weight / area unstable.
 They still carry a `percentage`.
 
 ```python
