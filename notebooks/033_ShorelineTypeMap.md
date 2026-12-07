@@ -669,7 +669,8 @@ diverging map would claim more than the data carries; the unattributed
 share goes in the title instead. The norm is pinned so that 0 (fully walled)
 and 1 (fully flat) are the ends of the bar on every run.
 
-Over the field: the subbasin borders, codes and key, and the release sites.
+Over the field, bottom to top: the release sites, the subbasin borders, the
+coastline, the subbasin codes and key.
 
 ```python
 gdf_shore = shore.assign(value=shore["flat_fraction"]).pipe(

@@ -1,5 +1,7 @@
 # Subbasin borders on top and thicker
 
+Implemented: [docs/visualisations.md](../../docs/visualisations.md) "Subbasin borders on every map" (1.1 pt, zorder 3.5 under the coastline at 3.6).
+
 Author decision 2026-12-07: the grey HELCOM subbasin borders guide the eye but
 hardly read on the paper maps. In every map figure draw them over all data
 layers and thicker.
