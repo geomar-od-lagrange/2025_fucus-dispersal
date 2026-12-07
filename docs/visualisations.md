@@ -738,7 +738,13 @@ resulting hex dilation shrink as resolution rises.
   `Exports/029/stranded_curve_<regime>_<season>_<member>.csv` after `#`
   provenance lines, columns `age_days` (age-bin right edge T, stranding at
   ages < T), `stranded_pct` (pooled over release years), `stranded_pct_year_min`,
-  `stranded_pct_year_max`, `n_years`; 035 draws it as its top panel.
+  `stranded_pct_year_max`, `n_years`; 035 draws it as its top panel. The
+  per-year curves behind the band go long-form to
+  `Exports/029/stranded_curve_by_year_<regime>_<season>_<member>.csv` (`#`
+  provenance lines, columns `age_days, release_year, stranded_pct`, one row per
+  age and release year) — the same shape as 026's per-year area rows, so a
+  season × year swarm reads it without a reshape. A separate file keeps the
+  pooled CSV that 032/035 read unchanged.
 - **Displacement at stranding** — stranded share (% of released) over the store's
   `disp_bin` axis (crow-flies displacement from release at the deposit
   step), pooled over sources, with the weight-weighted median printed.

@@ -18,7 +18,9 @@ set -euo pipefail
 # the notebook defaults (10 d / 10 km) and are asserted against the
 # partitions' attrs, as is one reduction window across the pooled partitions.
 # Writes PNGs under Figures/029 and the per-horizon GeoJSON plus
-# afloat_by_origin_<regime>_<season>_<member>.csv under Exports/029.
+# afloat_by_origin_<regime>_<season>_<member>.csv and the pooled and
+# per-release-year stranded curves (stranded_curve{,_by_year}_*.csv) under
+# Exports/029.
 
 regime="${1:-surface_stokes}"
 hex_radius="${2:-6000}"

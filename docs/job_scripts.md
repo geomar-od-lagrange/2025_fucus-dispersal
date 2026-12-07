@@ -63,7 +63,9 @@ products of `025`/`026`/`026a`/`026b`/`027`/`029`/`033`, long-form CSV for
 (`026_medianage_<regime>_<season>_<member-or-unweighted>.geojson`), its area-holding-a-share table
 (`026_areas_<regime>_<season>_<member-or-unweighted>.csv`) and `029`'s afloat
 share per origin subbasin
-(`afloat_by_origin_<regime>_<season>_<member>.csv`).
+(`afloat_by_origin_<regime>_<season>_<member>.csv`) and stranded-% curves,
+pooled (`stranded_curve_<regime>_<season>_<member>.csv`) and per release year
+(`stranded_curve_by_year_<regime>_<season>_<member>.csv`).
 
 ## Wall fields (005)
 

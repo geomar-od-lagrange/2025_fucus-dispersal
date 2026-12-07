@@ -936,7 +936,10 @@ compares bin for bin.
 The curve is exported as
 `Exports/029/stranded_curve_<regime>_<season>_<member>.csv` (`age_days` =
 the age-bin right edge T, stranding at ages < T; pooled %; per-year min and
-max), which `035` draws above its area panels on one age axis.
+max), which `035` draws above its area panels on one age axis. The per-year
+curves behind the band go long-form (one row per age and release year, like
+026's per-year area rows) to
+`Exports/029/stranded_curve_by_year_<regime>_<season>_<member>.csv`.
 
 ```python
 age_bins = pd.RangeIndex(max_age_days // age_bin_days)
@@ -979,6 +982,26 @@ with curve_path.open("w") as fh:
     )
     curve_table.to_csv(fh)
 print(f"wrote {curve_path} ({len(curve_table)} ages)")
+
+curve_by_year = (
+    curve_per_year.rename_axis(index="age_days", columns="release_year")
+    .stack()
+    .rename("stranded_pct")
+    .reset_index()
+    .sort_values(["age_days", "release_year"])
+)
+curve_by_year_path = export_dir / f"stranded_curve_by_year_{regime}_{season}_{member}.csv"
+with curve_by_year_path.open("w") as fh:
+    fh.write(
+        f"# 029_BeachingMaps: cumulative percentage of the released water-seeded "
+        f"drifters of one release year stranded at ages < age_days (regime {regime}, "
+        f"season {season}, member {member}, age bin {age_bin_days} d, "
+        f"reduction window {max_age_days} d)\n"
+        f"# one row per (age_days, release_year); the pooled curve is "
+        f"{curve_path.name}\n"
+    )
+    curve_by_year.to_csv(fh, index=False)
+print(f"wrote {curve_by_year_path} ({len(curve_by_year)} rows)")
 
 fig, ax = plt.subplots(layout="constrained")
 # Print-ready width; a line panel needs no map aspect, so half the page width
