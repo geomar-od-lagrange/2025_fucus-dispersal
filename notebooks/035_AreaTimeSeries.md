@@ -398,9 +398,13 @@ if layout == "seasons":
     for ax, letter, (pts, x, y, ylim, xlabel, ylabel) in zip(axes, "ab", SWARM_PANELS):
         # Final y range before the draw: the swarm is laid out in display units.
         ax.set_ylim(*ylim)
-        sns.swarmplot(data=pts, x=x, y=y, order=checkpoints, hue="regime",
-                      hue_order=regimes, palette=regime_colors, dodge=False,
-                      size=MARKER_PT, warn_thresh=0, legend=False, ax=ax)
+        # swarmplot draws the figure itself, before the final layout: its
+        # placement warnings there are not the figure's, so they are dropped.
+        with warnings.catch_warnings():
+            warnings.filterwarnings("ignore", ".*cannot be placed", UserWarning)
+            sns.swarmplot(data=pts, x=x, y=y, order=checkpoints, hue="regime",
+                          hue_order=regimes, palette=regime_colors, dodge=False,
+                          size=MARKER_PT, warn_thresh=0, legend=False, ax=ax)
         ax.set_xlabel(xlabel)
         ax.set_ylabel(ylabel)
         ax.text(0.99, 0.96, f"({letter})", transform=ax.transAxes, ha="right", va="top")
