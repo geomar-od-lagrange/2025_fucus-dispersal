@@ -43,15 +43,15 @@
 # - `percentage` — 100 · weight(hex) / Σ weight, normalised **per horizon**
 #   over the particle-time still mapped, so each panel shows the shape of
 #   the cloud present. Linear colour scale, one per figure.
-# - `dilution` — weight(hex) / released particle-time / water area (km²,
-#   `water_area_m2` from the 024a key), labelled **time-mean occupancy
-#   probability** (km⁻²): the **released** particle-time over `[0, T)` is
+# - occupancy (code: `dilution`) — weight(hex) / released particle-time /
+#   water area (km², `water_area_m2` from the 024a key), labelled **time-mean
+#   occupancy probability** (km⁻²): the **released** particle-time over `[0, T)` is
 #   `N_released · T`, so the value is the probability that a released
-#   particle, observed at a random moment of its first `T` days, is afloat
-#   in that km² of water. A transfer function — multiplied by a site's released biomass it gives
+#   particle, observed at a random moment of its first `T` days, is adrift
+#   (not stranded) in that km² of water. A transfer function — multiplied by a site's released biomass it gives
 #   the time-mean biomass per km² over `[0, T)` — so stranding loss (survival weights) and domain
 #   exits lower it instead of being normalised away, and Σ dilution · area
-#   ≤ 1. The fixed log scale shared by every dilution figure of the
+#   ≤ 1. The fixed log scale shared by every occupancy figure of the
 #   pipeline (`dilution_floor` to `dilution_top`, two classes per decade).
 
 # %%
@@ -117,7 +117,7 @@ area_quantiles_csv = "0.9"
 dilution_min_water_fraction = 0.1
 
 # Floor and top of the dilution colour scale, time-mean occupancy
-# probability (km⁻²), whole decades. The same in every dilution figure
+# probability (km⁻²), whole decades. The same in every occupancy figure
 # (026, 026a, 034): the authors' fixed scale, two classes per decade
 # (docs/visualisations.md). Every hex with weight is drawn: values below the
 # floor take the under colour, values above the top the over colour; white is
