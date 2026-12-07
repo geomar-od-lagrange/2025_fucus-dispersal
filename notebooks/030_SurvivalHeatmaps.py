@@ -15,7 +15,7 @@
 # ---
 
 # %% [markdown]
-# # Survival-weighted heatmaps: beaching folded into occupancy
+# # Survival-weighted heatmaps: beaching folded into particle presence
 #
 # Parquet-only consumer of the survival-occupancy store built by
 # `024f_BuildSurvivalOccupancy` (+ the `024a` key). The survival curve behind
@@ -26,7 +26,7 @@
 # it maps the **snapshot** age bin ending at `T` (ages in
 # `[T − age_bin_days, T)`), in two rows of one grid (a column per horizon):
 #
-# 1. **Occupancy** — plain particle-residence density (`occ`), the baseline
+# 1. **Present** — plain particle-residence density (`occ`), the baseline
 #    (no beaching), on discrete log-spaced bins. In **% of the released
 #    water-seeded drifters**: 024f keeps the `target_hex = -1` sentinel rows,
 #    so `Σocc` over a bin is exactly the released drifters `N` times the bin's
@@ -35,7 +35,7 @@
 # 2. **Surviving fraction** — `surv / occ` per hex (`surv = Σ exp(−A)`, beaching
 #    progressively removed), on discrete bins over 0–1, i.e. the mean
 #    un-beached fraction of the particles *occupying* that hex at that age.
-#    Occupancy × surviving fraction is the survival-weighted share afloat.
+#    Present × surviving fraction is the survival-weighted share afloat.
 #    Read it as "how depleted is the mass here", NOT "how much beaching
 #    happens here": `A` is a path integral accumulated before arrival, so a
 #    hex reads low because the particles reaching it took wave-exposed
@@ -168,7 +168,7 @@ hex_seam_lw = 1.1 * 72 / FIGURE_DPI
 ROW_DECORATION_IN = 0.9
 # Subbasin border stroke, as 029 (docs/visualisations.md).
 basin_border_lw = 0.52
-# Discrete colour bins (docs/visualisations.md, 030). Occupancy: log-spaced
+# Discrete colour bins (docs/visualisations.md, 030). Present: log-spaced
 # 1–3 steps from 1e-4 % to 3 % of released, fixed rather than scaled to the
 # data so every member and season reads on the same legend; values outside
 # take the extend arrows. Surviving fraction: tenths of [0, 1].
@@ -405,19 +405,19 @@ basin_borders = gpd.read_file(borders_path).geometry.clip(
 print(f"subbasin borders: {len(basin_borders)} subbasin pairs (006)")
 
 # %% [markdown]
-# # Comparison grid: occupancy and surviving fraction
+# # Comparison grid: present and surviving fraction
 #
-# Columns = horizons (the snapshot bin ending at each); rows = occupancy (%
+# Columns = horizons (the snapshot bin ending at each); rows = present (%
 # of the released drifters present in the hex during the bin) and surviving
 # fraction `surv / occ`. Both on discrete bins, fixed across horizons (and
 # members), so a colour step is a readable value and the age progression
-# reads along each row: occupancy on log-spaced 1–3 bins with
+# reads along each row: present on log-spaced 1–3 bins with
 # `extend="both"`, the fraction on tenths of [0, 1]. One colorbar per row, so
 # a row is one quantity on one scale. The fraction is a history integral,
-# not a local beaching rate (see the header); occupancy × fraction is the
+# not a local beaching rate (see the header); present × fraction is the
 # survival-weighted share.
 #
-# The occupancy colormap is a sequential one with a wide lightness range —
+# The present colormap is a sequential one with a wide lightness range —
 # light for sparse, dark for dense — so the sub-floor periphery recedes and
 # the coastal accumulations stand out; the fraction keeps the default, which
 # also keeps the two quantities apart by colour.
@@ -438,7 +438,7 @@ frac_cmap = plt.get_cmap()
 frac_norm = BoundaryNorm(FRACTION_BOUNDS, ncolors=frac_cmap.N)
 rows = [
     # (row label, per-horizon frames, norm, cmap, colorbar label)
-    ("occupancy", occ_gdfs, occ_norm, occ_cmap, "present (% of released drifters)"),
+    ("present", occ_gdfs, occ_norm, occ_cmap, "present (% of released drifters)"),
     ("surviving fraction", frac_gdfs, frac_norm, frac_cmap,
      "surviving fraction (un-beached share of the hex's particles)"),
 ]
@@ -473,7 +473,7 @@ fig.savefig(fig_path, dpi=FIGURE_DPI)
 print(f"wrote {fig_path}: {fig.get_size_inches()[1] * 25.4:.0f} mm tall")
 for h in time_horizons_days:
     o, f = occ_gdfs[h]["value"], frac_gdfs[h]["value"]
-    print(f"  age {bin_labels[h]}: occupancy % below {OCC_BOUNDS[0]:g} in "
+    print(f"  age {bin_labels[h]}: present % below {OCC_BOUNDS[0]:g} in "
           f"{(o < OCC_BOUNDS[0]).mean():.1%} of hexes, above {OCC_BOUNDS[-1]:g} in "
           f"{(o > OCC_BOUNDS[-1]).mean():.1%}, max {o.max():.3f}; surviving "
           f"fraction per hex min {f.min():.3f}, median {f.median():.3f}, "
