@@ -385,6 +385,17 @@ origin, so the eye finds the source. 006 writes
 | 3 | each piece to the HELCOM subbasin overlapping ≥ 50 % of it | Skagerrak and the North Sea fall out |
 | 4 | union per subbasin, polygons < 0.01 deg² dropped, exterior only | no island coasts traced (Bornholm, Gotland), no specks |
 
+Opt-in in 026a, `origin_ring_source = "hexes"` (default `"regions"`, the 006
+outline above): the ring is the exterior of the union of the key hexes 024a
+assigns to the subbasin (`helcom_subbasin`, the assignment that defines a
+release's origin) that an occupancy map can colour (water fraction ≥
+`dilution_min_water_fraction`), grown by `origin_ring_buffer_hex_radii` (default
+0.25) in EPSG:3035. It follows the hex edges the map draws, so coastal hexes no
+longer poke out of the ring. Considered: all assigned hexes (the land and sliver
+hexes stay white, so the ring floats a hex off the coloured edge); buffer 0 (the
+ring covers the edge hexes' rim); 0.5 (a white gap, the ring reads detached).
+A draft for the authors, not yet in 025/026b.
+
 Override, constants `origin_ring_lw` = 0.6 pt and `origin_ring_zorder` =
 3.7 beside `basin_border_lw` in each consumer: `color="magenta"` over the
 hexes, the grey borders and the coastline. Magenta because turbo has no magenta or purple (and

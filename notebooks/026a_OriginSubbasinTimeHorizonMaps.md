@@ -77,7 +77,7 @@ import matplotlib.pyplot as plt
 from matplotlib.cm import ScalarMappable
 from matplotlib.colors import BoundaryNorm, Normalize
 from matplotlib.ticker import FuncFormatter
-from shapely.geometry import box
+from shapely.geometry import MultiLineString, box
 from shapely.ops import unary_union
 ```
 
@@ -144,6 +144,16 @@ extent_lon_min = 9.0
 extent_lon_max = 30.7
 extent_lat_min = 53.0
 extent_lat_max = 66.0
+
+# Origin ring geometry (docs/visualisations.md "Origin ring"): "regions" is
+# 006's per-subbasin model-water outline; "hexes" the outline of the key hexes
+# 024a assigns to the subbasin (`helcom_subbasin`, the assignment that makes a
+# release's origin) and the occupancy maps colour (water fraction ≥
+# `dilution_min_water_fraction`), so the ring follows the hex edges the map draws.
+origin_ring_source = "regions"
+# "hexes" only: grow that outline outward by this many hex radii, so the ring
+# runs just outside the origin's edge hexes instead of over them; 0 traces the edges.
+origin_ring_buffer_hex_radii = 0.25
 ```
 
 # Parse parameters
@@ -214,6 +224,10 @@ basin_border_zorder = 3.5
 # turbo) over hexes, borders and coastline (docs/visualisations.md).
 origin_ring_lw = 0.6
 origin_ring_zorder = 3.7
+
+assert origin_ring_source in ("regions", "hexes"), (
+    f"origin_ring_source {origin_ring_source!r} not 'regions' or 'hexes'"
+)
 
 origin_subbasins_filter = [s.strip() for s in origin_subbasins_csv.split(",") if s.strip()]
 
@@ -537,8 +551,14 @@ continuous HELCOM level-2 borders ending on the model coastline
 (docs/visualisations.md "Subbasin borders"); drawn over the hexes and
 under the coastline.
 
-Origin rings: `006`'s `subbasin_regions.geojson`, the outline of each
-subbasin's model water; each per-origin panel draws its origin's ring.
+Origin rings, one per subbasin; each per-origin panel draws its origin's.
+`origin_ring_source = "regions"`: `006`'s `subbasin_regions.geojson`, the
+outline of each subbasin's model water. `"hexes"`: the key hexes of each
+subbasin that an occupancy map can colour (water fraction ≥
+`dilution_min_water_fraction`; the land and sliver hexes the assignment also
+holds stay white, and a ring round them would float off the coloured edge),
+dissolved, grown by `origin_ring_buffer_hex_radii` (in EPSG:3035, metres),
+exterior only — no ring around the unassigned island hexes inside.
 
 ```python
 if any((extent_lon_min, extent_lon_max, extent_lat_min, extent_lat_max)):
@@ -574,10 +594,31 @@ basin_borders = gpd.read_file(borders_path).geometry.clip(
     box(domain_lon_min, domain_lat_min, domain_lon_max, domain_lat_max)
 )
 print(f"subbasin borders: {len(basin_borders)} subbasin pairs (006)")
-origin_rings = gpd.read_file(regions_path).set_index("subbasin").geometry.clip(
+
+
+def hex_origin_rings(key_df, buffer_m):
+    """Per subbasin name, the exterior of the union of its key hexes that
+    the occupancy maps colour (water fraction ≥ `dilution_min_water_fraction`),
+    grown by ``buffer_m`` metres, as EPSG:4326 lines."""
+    drawn = (key_df["water_area_m2"] > 0) & (
+        key_df["water_area_m2"] >= dilution_min_water_fraction * key_df["area_m2"]
+    )
+    named = key_df[(key_df["helcom_subbasin"] >= 0) & drawn].to_crs(3035)
+    regions = named.dissolve(by="helcom_subbasin").geometry.buffer(buffer_m)
+    exteriors = regions.map(
+        lambda g: MultiLineString([p.exterior for p in getattr(g, "geoms", [g])])
+    )
+    return exteriors.set_crs(3035).to_crs(4326).rename(subbasin_id_to_name).rename_axis("subbasin")
+
+
+if origin_ring_source == "regions":
+    origin_rings = gpd.read_file(regions_path).set_index("subbasin").geometry
+else:
+    origin_rings = hex_origin_rings(key, origin_ring_buffer_hex_radii * hex_radius)
+origin_rings = origin_rings.clip(
     box(domain_lon_min, domain_lat_min, domain_lon_max, domain_lat_max)
 )
-print(f"origin rings: {len(origin_rings)} subbasins (006)")
+print(f"origin rings: {len(origin_rings)} subbasins ({origin_ring_source})")
 
 # Width/height of the extent in visually equal degrees — 1° lon at the
 # extent's mid-latitude against 1° lat.
