@@ -475,6 +475,7 @@ away.
 |---|---|
 | `024c_BuildHexConnectivity_job.sh` | `[regime] [year] [hex_radius]` (reads the 024 counts store, writes connectivity) |
 | `025_HexHeatmaps_job.sh`, `026*_job.sh` | `[regime] [season] [hex_radius] [member]` — empty `member` reads the unweighted 024 counts store, a tag reads 024f (also pass `-p data_root ${repo_root}/data` for the coastline and the fine-grid bbox) |
+| `026a_OriginSubbasinTimeHorizonMaps_job.sh` | as `026*` plus `[overview_horizons]` (default `30,180`, the notebook's): the horizons of the per-origin overview figures; the paper's overviews use `90,180` |
 | `027_HexDistanceQuantiles_job.sh` | `[regime] [hex_radius] [season]` |
 | `028_SubbasinConnectivityMatrix_job.sh` | `[regime] [hex_radius] [season] [member]` — empty `member` reads the unweighted 024c store, a tag reads 024g plus the same member's 024e store (beached column) |
 | `029_BeachingMaps_job.sh`, `030_SurvivalHeatmaps_job.sh` | `[regime] [hex_radius] [member] [season]` |
@@ -603,6 +604,7 @@ status decides what still needs submitting:
 | sbatch times out, nothing created | retried, 15→120 s backoff, 6 attempts |
 | squeue unreachable too | give up on that stage — "unknown" never resubmits |
 | name already queued (rerun) | adopted, never resubmitted |
+| `DRY_RUN` set | call printed on stderr, fake id returned, queue untouched |
 
 The chain is therefore idempotent: rerun the identical command after a partial
 failure and it adopts what is queued, submits only the rest, and prints an
@@ -622,6 +624,33 @@ Logs land under `output_root/logs/<stage>/` (`aggregates`, `024d`, `024efg`,
 `scripts/headline_report_job.sh` is absent the chain says so and submits
 nothing, and the printed warning carries the one `sbatch` line that wires it
 later.
+
+## Rerunning the stores without new 010 runs
+
+`scripts/submit_land_seed_rerun.sh` queues the rebuild of
+[plans/drop_land_seeds.md](../plans/drop_land_seeds.md) on the trajectory
+zarrs already on disk, and exits:
+
+```
+A  024 -> 024c per (regime, year)           024c afterok its 024 (024b not rerun)
+B  024d sidecars per regime                 no dependency
+C  024e/024f/024g per regime, all members   afterok its B
+D  025-035 consumer matrix                  afterok every A and C
+E  033 x5 seasons, 037, 038, 040 (WORK_LIST) afterok D
+O  026a S/F weighted ALL, overviews 90,180  afterok D
+T  039, 041                                 afterok every C
+H  032 headline                             afterok D, E
+```
+
+Every id it gets back is checked to be numeric before it becomes a
+dependency. `DRY_RUN=1` rehearses the whole graph: `robust_sbatch` prints the
+`sbatch` call and returns a fake id, so the sub-submitters
+(`submit_024d.sh`, `submit_024efg.sh`) run their real sizing path too.
+Resume after a failure with `SKIP="<stages>"`, the ids of still-pending
+skipped jobs in `A_IDS`, `B_IDS="<regime>:<id> ..."`, `C_IDS`, `D_ID`,
+`E_ID` (none = done), and `BC_REGIMES` to resubmit B/C for some regimes only;
+the script header walks through a failed 024d stem
+(`ONLY_STEMS_FILE` retry, then `SKIP="A B"`).
 
 ## Cross-references
 
