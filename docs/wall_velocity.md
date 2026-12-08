@@ -84,6 +84,29 @@ trajectory. Considered keeping the zero-first-step-displacement test,
 rejected: ε moves land seeds next to a wall face, and a seed in a cell that
 is dry at release but floods later is a water seed.
 
+## Drying cells (known limitation)
+
+Fine-nest cells with `H0 ≤ 0` flood now and then, so the full-period wall
+set counts them as wet: their faces get no ε and no reject. While such a cell
+is dry its faces are exactly 0, and drifters pin there at ~1e-10 cell from
+a face. Onshore flow from the wet side, or ε from the cell's permanent walls,
+pushes them on. 024d's `dist` counts these cells as water, so about half the
+pinned drifters sit outside the beaching band and stay afloat.
+
+| census (36 releases 2016–2024) | surface_stokes |
+|---|---|
+| move < 1 km over days 90–180 | 0.92 % of real drifters, 97 % of them at drying cells |
+| afloat weight held at 180 d | 0.24 % |
+| hexes > 50 % pinned drifters | 20, holding 0.21 % of day-180 drifters |
+
+Accepted: the effect is below the figures' resolution. Fixing it
+needs H0 ≤ 0 cells counted as land in 005 plus a full 010 rerun. Flagging
+frozen drifters as beached in 024d/024e would need no 010 rerun but another
+reducer and figure pass. Census, mechanisms and examples:
+[issue #14](https://github.com/geomar-od-lagrange/2025_fucus-dispersal/issues/14).
+The `bottom_ub49` holds (|U| < U_b) and the `bottom` ε holds at the mouths of
+one-cell dead ends are by design.
+
 ## Considered, rejected
 
 - Post-process stalled drifters as beached: leaves pinned positions in
