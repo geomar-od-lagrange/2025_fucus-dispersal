@@ -151,6 +151,7 @@ print(f"release years in the analysis: {analysis_years[0]}–{analysis_years[-1]
 
 output_root = Path(output_root)
 borders_path = output_root / "SubbasinBorders" / "subbasin_borders.geojson"
+regions_path = output_root / "SubbasinBorders" / "subbasin_regions.geojson"
 data_root = Path(data_root)
 store_root = output_root / "HexAggregates"
 time_horizons_days = [int(x) for x in time_horizons_days_csv.split(",") if x]
@@ -179,6 +180,10 @@ FIGURE_DPI = 300
 # (zorder 3.6) each border ends on.
 basin_border_lw = 1.1
 basin_border_zorder = 3.5
+# Origin ring: the panel's origin subbasin outlined in magenta (no magenta in
+# the colormap) over hexes, borders and coastline (docs/visualisations.md).
+origin_ring_lw = 0.6
+origin_ring_zorder = 3.7
 # Vertical inches a panel needs on top of its map for the horizontal
 # colorbar, the colorbar label and the panel title.
 PANEL_DECORATION_IN = 0.62
@@ -464,6 +469,9 @@ COLUMN_LABEL = {
 # continuous HELCOM level-2 borders ending on the model coastline
 # (docs/visualisations.md "Subbasin borders"); drawn over the hexes and
 # under the coastline.
+#
+# Origin rings: `006`'s `subbasin_regions.geojson`, the outline of each
+# subbasin's model water; each panel draws its origin's ring.
 
 # %%
 if any((extent_lon_min, extent_lon_max, extent_lat_min, extent_lat_max)):
@@ -500,6 +508,10 @@ basin_borders = gpd.read_file(borders_path).geometry.clip(
     box(domain_lon_min, domain_lat_min, domain_lon_max, domain_lat_max)
 )
 print(f"subbasin borders: {len(basin_borders)} subbasin pairs (006)")
+origin_rings = gpd.read_file(regions_path).set_index("subbasin").geometry.clip(
+    box(domain_lon_min, domain_lat_min, domain_lon_max, domain_lat_max)
+)
+print(f"origin rings: {len(origin_rings)} subbasins (006)")
 
 # Width/height of the extent in visually equal degrees — 1° lon at the
 # extent's mid-latitude against 1° lat.
@@ -559,9 +571,10 @@ def dilution_norm(gdf):
     return LogNorm(vmin=finite.quantile(0.01), vmax=finite.max())
 
 
-def hex_map(gdf, column, ax, norm, title=None, cbar_label=True):
+def hex_map(gdf, column, ax, norm, origin, title=None, cbar_label=True):
     """Draw one relative-density panel: hex polygons through ``norm``,
-    subbasin borders and coastline, all on a plain
+    subbasin borders, coastline and the ``origin`` subbasin's ring (name),
+    all on a plain
     (non-cartopy) lon/lat axis. Everything is already EPSG:4326, so no reprojection can push
     hexes and coastline out of register. An empty ``gdf`` skips
     the hex layer and still renders the backdrop, keeping the grid layout
@@ -600,6 +613,11 @@ def hex_map(gdf, column, ax, norm, title=None, cbar_label=True):
         ax=ax, color="0.5", linewidth=basin_border_lw, zorder=basin_border_zorder
     )
     coast.plot(ax=ax, color="black", linewidth=0.5, zorder=3.6)
+    # Override: magenta origin ring over everything (constants and rationale
+    # at the top).
+    origin_rings.loc[[origin]].plot(
+        ax=ax, color="magenta", linewidth=origin_ring_lw, zorder=origin_ring_zorder
+    )
     ax.set_xlim(domain_lon_min, domain_lon_max)
     ax.set_ylim(domain_lat_min, domain_lat_max)
     ax.set_aspect(1 / np.cos(np.radians(0.5 * (domain_lat_min + domain_lat_max))))
@@ -682,7 +700,7 @@ for code in origin_codes:
             fig.suptitle(f"origin: {name} — {y}")
             for j, (ax, h) in enumerate(zip(axes.flat, time_horizons_days)):
                 hex_map(
-                    gdfs[(y, h)], column, ax, norm, title=f"{h} d",
+                    gdfs[(y, h)], column, ax, norm, name, title=f"{h} d",
                     # The colour column is the same in every panel; naming
                     # it once per figure, under the bottom row, keeps the
                     # grid uncluttered.
