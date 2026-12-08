@@ -9,17 +9,18 @@
 set -euo pipefail
 
 # Lightweight: reads 026's area CSVs (Exports/026/026_areas_*.csv) and 029's
-# stranding curves (Exports/029/stranded_curve_*.csv), no parquet. Draws the
-# stranded share, the area holding 90 % of particle-time and its square root
-# against the cumulative age, one line per regime, for one release season.
+# beaching curves (Exports/029/stranded_curve_*.csv), no parquet. Draws the
+# beached share, the area holding 90 % of particle-time and its square root
+# against the cumulative age, one line per regime (surface_stokes and
+# bottom_ub49, both at `member`), for one release season.
 # Run after 026 and 029 at `member` for every regime it draws (a regime whose
-# area CSV or stranding curve is missing is reported and left out of that
+# area CSV or beaching curve is missing is reported and left out of that
 # panel; none at all raises).
 # Submit once per (season, hex_radius), e.g.:
 #   sbatch scripts/035_AreaTimeSeries_job.sh ALL 6000 step_wc0p1_ts3_tcinf_tf1_tw0_b750
 # season is one of DJF / MAM / JJA / SON / ALL. member is the rate-model
 # member shared by every regime: their 026 weighting tag (the 024f production
-# member) and the 024e member of their stranding curves. hex_radius only
+# member) and the 024e member of their beaching curves. hex_radius only
 # labels the figure: the CSV names carry none.
 
 season="${1:-ALL}"
@@ -39,9 +40,9 @@ pixi run papermill --cwd notebooks/ \
     notebooks_executed/Visualisations/035_AreaTimeSeries_${layout}_${season}_r${hex_radius}m.ipynb \
     -p output_root ${output_root} \
     -p hex_radius ${hex_radius} \
-    -r regimes_csv "surface_stokes,bottom,bottom_ub49" \
-    -r tags_csv "${member},${member},${member}" \
-    -r stranded_member ${member} \
+    -r regimes_csv "surface_stokes,bottom_ub49" \
+    -r tags_csv "${member},${member}" \
+    -r beaching_member ${member} \
     -r season ${season} \
     -r layout ${layout} \
     -k python

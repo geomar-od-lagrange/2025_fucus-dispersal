@@ -14,16 +14,16 @@ jupyter:
     name: python3
 ---
 
-# Stranding and the area holding the cloud vs. elapsed time
+# Beaching and the area holding the cloud vs. elapsed time
 
 Two time series on one age axis, one line per regime. The cumulative
-percentage of released drifters **stranded** by age `T` (029's stranding
+percentage of released drifters **beached** by age `T` (029's beaching
 curve, one 024e rate-model member shared by all regimes), and the R1 area of
 plans/done/horizons_and_weighting.md D6: the smallest
 water area holding a share `q` of the particle-time accumulated by horizon
 `T` (cumulative, ages in `[0, T)`), drawn as its square root (a length
 scale) with the area itself on a secondary axis.
-Stranding is cumulative by age just as the area is by horizon, so "stranded
+Beaching is cumulative by age just as the area is by horizon, so "beached
 by T" and "area at horizon T" share the x axis.
 
 Reads only CSV exports — no parquet, no Dask: 026's
@@ -63,17 +63,17 @@ output_root = "../output"
 hex_radius = 6000
 # Regimes to draw, in drawing order, and each one's 026 weighting tag (a 024f
 # rate-model member, or "unweighted"), position by position.
-regimes_csv = "surface_stokes,bottom,bottom_ub49"
-tags_csv = "step_wc0p1_ts3_tcinf_tf1_tw0_b750,step_wc0p1_ts3_tcinf_tf1_tw0_b750,step_wc0p1_ts3_tcinf_tf1_tw0_b750"
-# 024e rate-model member of the stranding panel, shared by every regime of
-# regimes_csv: the 029 runs whose stranding curves are drawn.
-stranded_member = "step_wc0p1_ts3_tcinf_tf1_tw0_b750"
+regimes_csv = "surface_stokes,bottom_ub49"
+tags_csv = "step_wc0p1_ts3_tcinf_tf1_tw0_b750,step_wc0p1_ts3_tcinf_tf1_tw0_b750"
+# 024e rate-model member of the beaching panel, shared by every regime of
+# regimes_csv: the 029 runs whose beaching curves are drawn.
+beaching_member = "step_wc0p1_ts3_tcinf_tf1_tw0_b750"
 # Release season: DJF, MAM, JJA, SON or ALL.
 season = "ALL"
-# Figure layout: "regimes" draws `season`, one line per regime (stranded %,
+# Figure layout: "regimes" draws `season`, one line per regime (beached %,
 # √area with the area on a secondary axis); "seasons" draws one swarm per
 # checkpoint with one point per regime × release season × release year
-# (stranded %, √area), and ignores `season`.
+# (beached %, √area), and ignores `season`.
 layout = "regimes"
 # Checkpoints (d) of the "seasons" layout: age / horizon T, each one an
 # age-bin edge both exports hold.
@@ -102,7 +102,7 @@ if len(regimes) != len(tags):
 
 output_root = Path(output_root)
 export_dir = output_root / "Exports" / "026"
-stranded_dir = output_root / "Exports" / "029"
+beached_dir = output_root / "Exports" / "029"
 
 # Print-ready output: one full text-width (180 mm) figure at 300 dpi, so it
 # lands in the manuscript at its final size (rationale in
@@ -114,7 +114,7 @@ figure_dir = output_root / "Figures" / "035"
 figure_dir.mkdir(parents=True, exist_ok=True)
 
 print(f"layout {layout}, seasons {read_seasons}, q = {area_quantile:g}, regimes {list(zip(regimes, tags))}; "
-      f"stranding member {stranded_member}")
+      f"beaching member {beaching_member}")
 ```
 
 # Read the 026 area exports
@@ -150,36 +150,36 @@ areas = pd.concat(frames, ignore_index=True)
 drawn = [r for r in regimes if r in set(areas["regime"])]
 ```
 
-# Read the 029 stranding curves
+# Read the 029 beaching curves
 
 One CSV per regime, columns `age_days, stranded_pct, stranded_pct_year_min,
 stranded_pct_year_max, n_years`, `age_days` the age-bin right edge `T`
-(stranding at ages < T), `#` header lines carrying the run's provenance. As
+(beaching at ages < T), `#` header lines carrying the run's provenance. As
 for the area CSVs, a missing curve is reported and that regime left out of
-the stranding panel; no curve at all raises, since the figure's top panel
+the beaching panel; no curve at all raises, since the figure's top panel
 would have nothing to show.
 
 ```python
 # Keyed (regime, season).
-stranded = {}
-stranded_missing = []
+beached = {}
+beached_missing = []
 for regime, s in itertools.product(regimes, read_seasons):
-    path = stranded_dir / f"stranded_curve_{regime}_{s}_{stranded_member}.csv"
+    path = beached_dir / f"stranded_curve_{regime}_{s}_{beaching_member}.csv"
     if not path.exists():
-        stranded_missing.append(path)
-        print(f"MISSING: {path} — {regime} ({s}) stranding is NOT drawn; run 029 for it")
+        beached_missing.append(path)
+        print(f"MISSING: {path} — {regime} ({s}) beaching is NOT drawn; run 029 for it")
         continue
     curve = pd.read_csv(path, comment="#").set_index("age_days")
-    stranded[(regime, s)] = curve
+    beached[(regime, s)] = curve
     print(f"{path.name}: ages {curve.index.min()}–{curve.index.max()} d ({len(curve)}), "
           f"{int(curve['n_years'].iloc[0])} release years")
-if not stranded:
+if not beached:
     raise FileNotFoundError(
-        f"none of the 029 stranding curves exist: {[str(p) for p in stranded_missing]}"
+        f"none of the 029 beaching curves exist: {[str(p) for p in beached_missing]}"
     )
 ```
 
-# Read the 029 per-release-year stranding curves (`seasons` layout)
+# Read the 029 per-release-year beaching curves (`seasons` layout)
 
 One CSV per regime and season, columns `age_days, release_year,
 stranded_pct`, one row per age and release year (`#` provenance lines) —
@@ -190,17 +190,17 @@ left out as above.
 if layout == "seasons":
     frames = []
     for regime, s in itertools.product(regimes, read_seasons):
-        path = stranded_dir / f"stranded_curve_by_year_{regime}_{s}_{stranded_member}.csv"
+        path = beached_dir / f"stranded_curve_by_year_{regime}_{s}_{beaching_member}.csv"
         if not path.exists():
-            stranded_missing.append(path)
-            print(f"MISSING: {path} — {regime} ({s}) per-year stranding is NOT drawn; run 029 for it")
+            beached_missing.append(path)
+            print(f"MISSING: {path} — {regime} ({s}) per-year beaching is NOT drawn; run 029 for it")
             continue
         frames.append(pd.read_csv(path, comment="#").assign(regime=regime, season=s))
     if not frames:
-        raise FileNotFoundError("none of the 029 per-release-year stranding curves exist")
-    stranded_by_year = pd.concat(frames, ignore_index=True)
-    print(f"per-year stranding: {len(frames)} curves, release years "
-          f"{sorted(stranded_by_year['release_year'].unique())}")
+        raise FileNotFoundError("none of the 029 per-release-year beaching curves exist")
+    beached_by_year = pd.concat(frames, ignore_index=True)
+    print(f"per-year beaching: {len(frames)} curves, release years "
+          f"{sorted(beached_by_year['release_year'].unique())}")
 ```
 
 # Pooled value and interannual range
@@ -229,19 +229,19 @@ print(table.round(1).to_string())
 
 # Figure
 
-Two panels stacked on a shared age axis, from the top: (a) stranded % of
+Two panels stacked on a shared age axis, from the top: (a) beached % of
 released, (b) `√area` on the left axis — lines and bands drawn in √area —
 with the area on a right-hand secondary axis in 10³ km², read off the same
 curves. √area is the primary quantity: a length scale grows roughly
 linearly where the area grows quadratically. Area ticks sit at round
 multiples of 50 · 10³ km²; on the square scale they crowd towards the top,
-so a tick closer than a label height to the one below is dropped. One colour per regime, by its position in
-`regimes_csv` in the default cycle (so a regime keeps its colour when
-another one's export is missing), shared by the regime's line, its band and
-its legend entry in every panel. One default legend in panel (a), upper
-left, names the regimes for both panels: with three regimes the
+so a tick closer than a label height to the one below is dropped. One colour per regime, a fixed
+default-cycle index per regime (`REGIME_CYCLE_INDEX`), so a regime keeps
+its colour whichever regimes are drawn or missing; shared by the regime's
+line, its band and its legend entry in every panel. One default legend in
+panel (a), upper left, names the regimes for both panels: the
 lines start together at the first horizon, where inline labels collided,
-and (a)'s upper left stays empty (stranding rises from zero). The
+and (a)'s upper left stays empty (beaching rises from zero). The
 weighting of each regime goes into the caption. Panel letters sit inside
 the panels, top right. No title and no band key: the season and the band
 (per-release-year min–max) go in the caption.
@@ -257,9 +257,15 @@ REGIME_LABELS = {
 }
 
 
+# Fixed default-cycle index per regime, not the position in `regimes_csv`: a
+# regime keeps its colour whichever subset is drawn (bottom_ub49 never takes
+# bottom's). An unlisted regime raises.
+REGIME_CYCLE_INDEX = {"surface_stokes": 0, "bottom": 1, "bottom_ub49": 2, "surface": 3}
+
+
 def regime_color(regime):
-    """The regime's default-cycle colour by its position in `regimes_csv`."""
-    return colors[regimes.index(regime)]
+    """The regime's fixed default-cycle colour."""
+    return colors[REGIME_CYCLE_INDEX[regime]]
 
 
 def series_panel(ax, lines, ylabel):
@@ -298,8 +304,8 @@ if layout == "regimes":
         (
             [(REGIME_LABELS.get(regime, regime), regime_color(regime), curve,
               "stranded_pct", "stranded_pct_year_min", "stranded_pct_year_max")
-             for (regime, _), curve in stranded.items()],
-            "stranded (% of released)",
+             for (regime, _), curve in beached.items()],
+            "beached (% of released)",
         ),
         (area_lines("length_km", season), f"√area holding {100 * area_quantile:g} % (km)"),
     ]
@@ -345,12 +351,12 @@ if layout == "regimes":
 
 # Season figure
 
-`layout = "seasons"`: two stacked panels, (a) stranded % of released against
+`layout = "seasons"`: two stacked panels, (a) beached % of released against
 age, (b) `√area` holding `q` against horizon, at the `checkpoints` on a
 categorical x axis. One swarm per checkpoint holds every point of that
 checkpoint (no dodge): one point per regime × release season × release year
-(029's per-year curves; 026's per-year rows), colour = regime (default cycle
-by position in `regimes_csv`, as in the "regimes" figure). seaborn lays the
+(029's per-year curves; 026's per-year rows), colour = regime (fixed
+default-cycle index, as in the "regimes" figure). seaborn lays the
 swarm out at draw time, so the figure is drawn once with its final size,
 y ranges and legends; every point is then mapped back to its row (the swarm
 moves x only: same regime, checkpoint and `y`) and redrawn at its swarm
@@ -369,24 +375,24 @@ if layout == "seasons":
     # Swarm marker size (pt): the smallest that reads in print at 180 mm.
     MARKER_PT = 4.5
     # Page height (mm): near the A4-float cap, to place more swarm points at
-    # MARKER_PT; the 10 d stranding swarm stays crowded at any page height
+    # MARKER_PT; the 10 d beaching swarm stays crowded at any page height
     # (rationale in docs/visualisations.md).
     SEASONS_HEIGHT_MM = 240
     SWARM_HALF_WIDTH = 0.4  # seaborn's swarm width 0.8 of a category, halved
     regime_colors = {r: regime_color(r) for r in regimes}
 
     area_pts = areas[(areas["scope"] != "pooled") & areas["horizon_days"].isin(checkpoints)]
-    stranded_pts = stranded_by_year[stranded_by_year["age_days"].isin(checkpoints)]
+    beached_pts = beached_by_year[beached_by_year["age_days"].isin(checkpoints)]
     for name, pts, x in [("026 area", area_pts, "horizon_days"),
-                         ("029 per-year stranding", stranded_pts, "age_days")]:
+                         ("029 per-year beaching", beached_pts, "age_days")]:
         absent = sorted(set(checkpoints) - set(pts[x]))
         if absent:
             raise ValueError(f"{name} exports hold no rows at checkpoints {absent} d")
-    stranded_top = 10 * np.ceil(1.1 * stranded_pts["stranded_pct"].max() / 10)
+    beached_top = 10 * np.ceil(1.1 * beached_pts["stranded_pct"].max() / 10)
     length_top = 50 * (area_pts["length_km"].max() // 50 + 1)
     SWARM_PANELS = [
-        (stranded_pts, "age_days", "stranded_pct", (0, stranded_top),
-         "age (d)", "stranded (% of released)"),
+        (beached_pts, "age_days", "stranded_pct", (0, beached_top),
+         "age (d)", "beached (% of released)"),
         # y from 250 km, not zero: the √area minimum lies above it (docs/visualisations.md).
         (area_pts, "horizon_days", "length_km", (250, length_top),
          "horizon T (d)", f"√area holding {100 * area_quantile:g} % (km)"),
@@ -458,6 +464,13 @@ if layout == "seasons":
     print(f"page 180 × {SEASONS_HEIGHT_MM} mm, markers {MARKER_PT} pt; seaborn warned for "
           f"{n_warned} swarm(s); swarms with unplaced points:")
     print(per_swarm[per_swarm["sum"] > 0].round(1).to_string() if per_swarm["sum"].any() else "  none")
+    # Min–max over release season × release year per regime and checkpoint:
+    # the spread each swarm shows, per regime.
+    for name, pts, x, y in [("beached %", beached_pts, "age_days", "stranded_pct"),
+                            ("√area (km)", area_pts, "horizon_days", "length_km")]:
+        spread = pts.groupby(["regime", x])[y].agg(["min", "max", "size"]).unstack("regime")
+        print(f"{name}, min–max (n points) over season × year:")
+        print(spread.swaplevel(axis=1).sort_index(axis=1).round(1).to_string())
     fig_path = figure_dir / f"AreaTimeSeries_seasons_r{hex_radius}m.png"
     fig.savefig(fig_path, dpi=FIGURE_DPI)
     print(f"wrote {fig_path}")
@@ -467,11 +480,11 @@ if layout == "seasons":
 # Validation prints
 
 ```python
-print(f"area drawn: {drawn}; stranding drawn: {sorted(set(r for r, _ in stranded))} "
-      f"({stranded_member}), seasons {read_seasons}")
-if missing or stranded_missing:
-    print(f"NOT drawn ({len(missing) + len(stranded_missing)} missing export(s)):")
-    for p in missing + stranded_missing:
+print(f"area drawn: {drawn}; beaching drawn: {sorted(set(r for r, _ in beached))} "
+      f"({beaching_member}), seasons {read_seasons}")
+if missing or beached_missing:
+    print(f"NOT drawn ({len(missing) + len(beached_missing)} missing export(s)):")
+    for p in missing + beached_missing:
         print(f"  {p}")
 area_pairs = set(table.index.droplevel("horizon_days"))
 for regime, s in itertools.product(drawn, read_seasons):
@@ -484,11 +497,11 @@ for regime, s in itertools.product(drawn, read_seasons):
     print(f"{regime} {s}: {len(t)} horizons, pooled outside the per-year range at {outside}; "
           f"√area {t['length_km'].iloc[0]:.0f} km at {t.index[0]} d, "
           f"{t['length_km'].iloc[-1]:.0f} km at {t.index[-1]} d")
-for (regime, s), curve in stranded.items():
+for (regime, s), curve in beached.items():
     area_ages = set(table.loc[(regime, s)].index) if (regime, s) in area_pairs else set()
-    print(f"{regime} {s} stranded by {curve.index.max()} d: "
+    print(f"{regime} {s} beached by {curve.index.max()} d: "
           f"{curve['stranded_pct'].iloc[-1]:.1f} % "
           f"[{curve['stranded_pct_year_min'].iloc[-1]:.1f}–"
           f"{curve['stranded_pct_year_max'].iloc[-1]:.1f}]; "
-          f"area and stranding ages agree: {set(curve.index) == area_ages}")
+          f"area and beaching ages agree: {set(curve.index) == area_ages}")
 ```
