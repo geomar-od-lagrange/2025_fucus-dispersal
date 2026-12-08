@@ -434,7 +434,7 @@ for q in QS:
 
 # Validation
 
-Every hex id must be in the key — land-seeded / out-of-key positions carry
+Every hex id must be in the key — positions without a fix carry
 `hex = -1` in the sidecar (and the residual rows use `-1` by construction),
 so a stray id means the store was built against a different key. Checked
 before the write, so a mismatched store never lands on disk.
