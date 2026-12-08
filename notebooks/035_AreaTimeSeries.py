@@ -236,9 +236,8 @@ print(table.round(1).to_string())
 # curves. √area is the primary quantity: a length scale grows roughly
 # linearly where the area grows quadratically. Area ticks sit at round
 # multiples of 50 · 10³ km²; on the square scale they crowd towards the top,
-# so a tick closer than a label height to the one below is dropped. One colour per regime, a fixed
-# default-cycle index per regime (`REGIME_CYCLE_INDEX`), so a regime keeps
-# its colour whichever regimes are drawn or missing; shared by the regime's
+# so a tick closer than a label height to the one below is dropped. One colour per regime, the
+# default cycle in `regimes_csv` order (S C0, F C1, as in 039); shared by the regime's
 # line, its band and its legend entry in every panel. One default legend in
 # panel (a), upper left, names the regimes for both panels: the
 # lines start together at the first horizon, where inline labels collided,
@@ -258,15 +257,9 @@ REGIME_LABELS = {
 }
 
 
-# Fixed default-cycle index per regime, not the position in `regimes_csv`: a
-# regime keeps its colour whichever subset is drawn (bottom_ub49 never takes
-# bottom's). An unlisted regime raises.
-REGIME_CYCLE_INDEX = {"surface_stokes": 0, "bottom": 1, "bottom_ub49": 2, "surface": 3}
-
-
 def regime_color(regime):
-    """The regime's fixed default-cycle colour."""
-    return colors[REGIME_CYCLE_INDEX[regime]]
+    """The regime's default-cycle colour, by its position in `regimes_csv`."""
+    return colors[regimes.index(regime)]
 
 
 def series_panel(ax, lines, ylabel):
@@ -356,8 +349,8 @@ if layout == "regimes":
 # age, (b) `√area` holding `q` against horizon, at the `checkpoints` on a
 # categorical x axis. One swarm per checkpoint holds every point of that
 # checkpoint (no dodge): one point per regime × release season × release year
-# (029's per-year curves; 026's per-year rows), colour = regime (fixed
-# default-cycle index, as in the "regimes" figure). seaborn lays the
+# (029's per-year curves; 026's per-year rows), colour = regime (as in
+# the "regimes" figure). seaborn lays the
 # swarm out at draw time, so the figure is drawn once with its final size,
 # y ranges and legends; every point is then mapped back to its row (the swarm
 # moves x only: same regime, checkpoint and `y`) and redrawn at its swarm

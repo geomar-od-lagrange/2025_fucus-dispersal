@@ -1181,10 +1181,8 @@ no parquet; it runs after 026 (every regime it draws) and 029
   the top: ticks are walked up from 0 and one closer than 1.2 tick-label
   heights to the last kept is dropped. Considered separate area and √area
   panels; rejected, the two carry the same information (one panel fewer).
-- **One colour per regime** from the default cycle at a fixed index per
-  regime (`REGIME_CYCLE_INDEX`: surface_stokes C0, bottom C1, bottom_ub49 C2,
-  surface C3), so a regime keeps its colour whichever subset is drawn or
-  missing (the beaching curve takes its regime's colour); the pooled value is a line with
+- **One colour per regime** from the default cycle in `regimes_csv` order
+  (surface_stokes C0, bottom_ub49 C1 at the defaults, as in 039; the beaching curve takes its regime's colour); the pooled value is a line with
   markers (one per exported horizon), the per-release-year min–max a band in
   the same colour at `alpha=0.3`. The pooled area can sit outside the band: it
   ranks the summed weights, which spread over more hexes than any one year's.
