@@ -26,8 +26,8 @@ set -euo pipefail
 season="${1:-ALL}"
 hex_radius="${2:-6000}"
 member="${3:-step_wc0p1_ts3_tcinf_tf1_tw0_b750}"
-# "regimes" (one season, one line per regime) or "seasons" (one swarm per
-# checkpoint, one point per regime × release season × release year; season is
+# "regimes" (one season, one line per regime) or "seasons" (one jittered strip
+# per checkpoint and regime, one point per release season × release year; season is
 # then ignored; also reads 029's per-year curves
 # Exports/029/beached_curve_by_year_*.csv).
 layout="${4:-regimes}"

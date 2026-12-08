@@ -32,8 +32,8 @@
 # weighting tag (a 024f rate-model member, or `unweighted` for the 024
 # counts), and 029's `Exports/029/beached_curve_<regime>_<season>_<member>.csv`
 # per regime. Runs after 026 and 029 for every regime it draws. The
-# `seasons` layout (one swarm per checkpoint, one point per regime × season ×
-# release year) reads instead 029's per-release-year curves
+# `seasons` layout (one jittered strip per checkpoint and regime, one point per
+# season × release year) reads instead 029's per-release-year curves
 # `Exports/029/beached_curve_by_year_<regime>_<season>_<member>.csv` and 026's
 # per-year area rows.
 #
@@ -44,14 +44,11 @@
 
 # %%
 import itertools
-import warnings
 from pathlib import Path
 
 import numpy as np
 import pandas as pd
 import matplotlib.pyplot as plt
-import seaborn as sns
-from matplotlib.markers import MarkerStyle
 
 # %% [markdown]
 # # Parameters
@@ -72,8 +69,8 @@ beaching_member = "step_wc0p1_ts3_tcinf_tf1_tw0_b750"
 # Release season: DJF, MAM, JJA, SON or ALL.
 season = "ALL"
 # Figure layout: "regimes" draws `season`, one line per regime (beached %,
-# √area with the area on a secondary axis); "seasons" draws one swarm per
-# checkpoint with one point per regime × release season × release year
+# √area with the area on a secondary axis); "seasons" draws one jittered strip
+# per checkpoint and regime with one point per release season × release year
 # (beached %, √area), and ignores `season`.
 layout = "regimes"
 # Checkpoints (d) of the "seasons" layout: age / horizon T, each one an
@@ -82,6 +79,8 @@ checkpoints_csv = "10,30,60,90,120,150,180"
 # Share of the particle-time whose holding area is drawn; must be one of the
 # q values 026 exported.
 area_quantile = 0.9
+# RNG seed of the "seasons" layout's x jitter.
+seed = 35
 
 # %% [markdown]
 # # Parse parameters
@@ -345,35 +344,31 @@ if layout == "regimes":
 # %% [markdown]
 # # Season figure
 #
-# `layout = "seasons"`: two stacked panels, (a) beached % of released against
-# age, (b) `√area` holding `q` against horizon, at the `checkpoints` on a
-# categorical x axis. One swarm per checkpoint holds every point of that
-# checkpoint (no dodge): one point per regime × release season × release year
-# (029's per-year curves; 026's per-year rows), colour = regime (as in
-# the "regimes" figure). seaborn lays the
-# swarm out at draw time, so the figure is drawn once with its final size,
-# y ranges and legends; every point is then mapped back to its row (the swarm
-# moves x only: same regime, checkpoint and `y`) and redrawn at its swarm
-# position with its season's line-drawn marker (DJF ×, MAM +, JJA open ○, SON
-# open △, one stroke width), the seaborn collections removed. `warn_thresh=0`:
-# seaborn warns for every swarm that has points it cannot place (put at the
-# swarm's edge); the unplaced points are counted per swarm and printed. Two
-# legend rows above the panels: regimes (colour), seasons (marker). y: (a)
-# from zero, (b) from 250 km (the √area minimum is above it), each top at a
-# round value above the highest point. Panel letters top right.
+# `layout = "seasons"`: a grid of panels, rows (a, b) beached % of released
+# against age, (c, d) `√area` holding `q` against horizon, columns one regime
+# each (titled), every panel on its own matplotlib-autoscaled y range (beached
+# % from zero, headroom for the panel letter), at the `checkpoints` on a
+# categorical x axis. One jittered strip per checkpoint and panel: one dot per
+# release season × release year of that regime (029's per-year curves; 026's
+# per-year rows), x jittered uniformly within ±0.3 of the category (RNG
+# `seed`, printed), so every point is drawn. Season by colour from Paul Tol's
+# muted set (DJF indigo, MAM green, JJA sand, SON rose): distinguishable under
+# protanopia, deuteranopia and tritanopia and in greyscale, and clear of the
+# regime colours C0/C1. One legend row above the panels: seasons. Panel
+# letters top right.
 
 # %%
 if layout == "seasons":
-    # Override: season by line-drawn marker (swarmplot has no `style`); docs/visualisations.md.
-    SEASON_MARKERS = {"DJF": "x", "MAM": "+", "JJA": "o", "SON": "^"}
-    # Swarm marker size (pt): the smallest that reads in print at 180 mm.
+    # Override: Tol muted, not the default cycle: C0/C1 mean S/F elsewhere in the
+    # paper and C2/C3 (green/red) merge under deutan/protan CVD; docs/visualisations.md.
+    SEASON_COLORS = {"DJF": "#332288", "MAM": "#117733", "JJA": "#DDCC77", "SON": "#CC6677"}
+    # Strip marker size (pt): the smallest that reads in print at 180 mm.
     MARKER_PT = 4.5
-    # Page height (mm): near the A4-float cap, to place more swarm points at
-    # MARKER_PT; the 10 d beaching swarm stays crowded at any page height
-    # (rationale in docs/visualisations.md).
+    # Page height (mm): near the A4-float cap (rationale in docs/visualisations.md).
     SEASONS_HEIGHT_MM = 240
-    SWARM_HALF_WIDTH = 0.4  # seaborn's swarm width 0.8 of a category, halved
-    regime_colors = {r: regime_color(r) for r in regimes}
+    JITTER_HALF_WIDTH = 0.3  # uniform x jitter, in categories
+    rng = np.random.default_rng(seed)
+    print(f"jitter RNG seed {seed}")
 
     area_pts = areas[(areas["scope"] != "pooled") & areas["horizon_days"].isin(checkpoints)]
     beached_pts = beached_by_year[beached_by_year["age_days"].isin(checkpoints)]
@@ -382,84 +377,47 @@ if layout == "seasons":
         absent = sorted(set(checkpoints) - set(pts[x]))
         if absent:
             raise ValueError(f"{name} exports hold no rows at checkpoints {absent} d")
-    beached_top = 10 * np.ceil(1.1 * beached_pts["beached_pct"].max() / 10)
-    length_top = 50 * (area_pts["length_km"].max() // 50 + 1)
-    SWARM_PANELS = [
-        (beached_pts, "age_days", "beached_pct", (0, beached_top),
-         "age (d)", "beached (% of released)"),
-        # y from 250 km, not zero: the √area minimum lies above it (docs/visualisations.md).
-        (area_pts, "horizon_days", "length_km", (250, length_top),
-         "horizon T (d)", f"√area holding {100 * area_quantile:g} % (km)"),
+    # Rows: quantity; columns: regime, each panel on its own y range.
+    QUANTITIES = [
+        (beached_pts, "age_days", "beached_pct", "age (d)", "beached (% of released)"),
+        (area_pts, "horizon_days", "length_km", "horizon T (d)",
+         f"√area holding {100 * area_quantile:g} % (km)"),
     ]
 
-    fig, axes = plt.subplots(2, 1, layout="constrained")
+    fig, axes = plt.subplots(len(QUANTITIES), len(drawn), squeeze=False, layout="constrained")
     # Print-ready width; page height per SEASONS_HEIGHT_MM above.
     fig.set_size_inches(FIGURE_WIDTH_IN, SEASONS_HEIGHT_MM / 25.4)
-    for ax, letter, (pts, x, y, ylim, xlabel, ylabel) in zip(axes, "ab", SWARM_PANELS):
-        # Final y range before the draw: the swarm is laid out in display units.
-        ax.set_ylim(*ylim)
-        # swarmplot draws the figure itself, before the final layout: its
-        # placement warnings there are not the figure's, so they are dropped.
-        with warnings.catch_warnings():
-            warnings.filterwarnings("ignore", ".*cannot be placed", UserWarning)
-            sns.swarmplot(data=pts, x=x, y=y, order=checkpoints, hue="regime",
-                          hue_order=regimes, palette=regime_colors, dodge=False,
-                          size=MARKER_PT, warn_thresh=0, legend=False, ax=ax)
-        ax.set_xlabel(xlabel)
-        ax.set_ylabel(ylabel)
-        ax.text(0.99, 0.96, f"({letter})", transform=ax.transAxes, ha="right", va="top")
+    letters = iter("abcdefghijklmnopqrstuvwxyz")
+    for row, (pts, x, y, xlabel, ylabel) in enumerate(QUANTITIES):
+        for col, regime in enumerate(drawn):
+            ax = axes[row, col]
+            sub = pts[pts["regime"] == regime]
+            # Checkpoints as categories 0..n-1, each point jittered within its category.
+            xpos = (sub[x].map({c: i for i, c in enumerate(checkpoints)})
+                    + rng.uniform(-JITTER_HALF_WIDTH, JITTER_HALF_WIDTH, len(sub)))
+            for s, c in SEASON_COLORS.items():
+                is_s = sub["season"] == s
+                ax.scatter(xpos[is_s], sub.loc[is_s, y], color=c, s=MARKER_PT ** 2)
+            ax.set_xticks(range(len(checkpoints)), checkpoints)
+            if y == "beached_pct":
+                ax.set_ylim(bottom=0)  # from zero: beaching rises from none
+            # A text line of headroom over the highest point for the panel letter.
+            lo, hi = ax.get_ylim()
+            ax.set_ylim(lo, hi + 0.06 * (hi - lo))
+            ax.set_xlabel(xlabel)
+            ax.set_ylabel(ylabel if col == 0 else "")
+            if row == 0:
+                ax.set_title(REGIME_LABELS.get(regime, regime))
+            ax.text(0.98, 0.97, f"({next(letters)})", transform=ax.transAxes, ha="right", va="top")
     fig.legend(
-        handles=[plt.Line2D([], [], ls="", marker="o", color=regime_colors[r],
-                            label=REGIME_LABELS.get(r, r)) for r in regimes],
-        loc="outside upper center", ncols=len(regimes),
+        handles=[plt.Line2D([], [], ls="", marker="o", color=c, label=s)
+                 for s, c in SEASON_COLORS.items()],
+        loc="outside upper center", ncols=len(SEASON_COLORS),
     )
-    # A neutral grey for the season key: any cycle colour would read as a regime.
-    axes[0].legend(
-        handles=[plt.Line2D([], [], ls="", marker=m, fillstyle="none", color="0.2", label=s)
-                 for s, m in SEASON_MARKERS.items()],
-        loc="lower center", bbox_to_anchor=(0.5, 1.0), ncols=len(SEASON_MARKERS),
-    )
-    with warnings.catch_warnings(record=True) as caught:
-        warnings.simplefilter("always")
-        fig.canvas.draw()  # final layout; seaborn places the swarms here
-    n_warned = sum("cannot be placed" in str(w.message) for w in caught)
-
-    color_regime = {tuple(np.round(plt.matplotlib.colors.to_rgba(c), 4)): r
-                    for r, c in regime_colors.items()}
-    unplaced = []
-    for ax, (pts, x, y, *_) in zip(axes, SWARM_PANELS):
-        placed = []
-        for coll in list(ax.collections):
-            offsets = coll.get_offsets()
-            if len(offsets) == 0:
-                continue
-            coll.remove()  # removed, not hidden: a hidden swarm still re-lays out (and warns) per draw
-            for (ox, oy), fc in zip(offsets, coll.get_facecolors()):
-                checkpoint = checkpoints[int(round(ox))]
-                regime = color_regime[tuple(np.round(fc, 4))]
-                sub = pts[(pts[x] == checkpoint) & (pts["regime"] == regime)]
-                dist = (sub[y] - oy).abs()
-                if dist.min() > 1e-9:
-                    raise ValueError(f"{regime} {checkpoint} d: swarm point {oy} matches no row")
-                placed.append((dist.idxmin(), ox))
-                unplaced.append((y, checkpoint, abs(ox - round(ox)) >= SWARM_HALF_WIDTH - 1e-9))
-        index, xpos = zip(*placed)
-        if len(set(index)) != len(pts):
-            raise ValueError(f"{y}: {len(set(index))} rows matched of {len(pts)}")
-        drawn_pts = pts.loc[list(index)].assign(xpos=xpos)
-        for (regime, s), g in drawn_pts.groupby(["regime", "season"]):
-            # Open markers so overlapping swarm points stay legible (docs/visualisations.md).
-            ax.scatter(g["xpos"], g[y], marker=MarkerStyle(SEASON_MARKERS[s], fillstyle="none"),
-                       color=regime_colors[regime], s=MARKER_PT ** 2)
-
-    unplaced = pd.DataFrame(unplaced, columns=["panel", "checkpoint", "unplaced"])
-    per_swarm = unplaced.groupby(["panel", "checkpoint"])["unplaced"].agg(["sum", "size"])
-    per_swarm["pct"] = 100 * per_swarm["sum"] / per_swarm["size"]
-    print(f"page 180 × {SEASONS_HEIGHT_MM} mm, markers {MARKER_PT} pt; seaborn warned for "
-          f"{n_warned} swarm(s); swarms with unplaced points:")
-    print(per_swarm[per_swarm["sum"] > 0].round(1).to_string() if per_swarm["sum"].any() else "  none")
+    print(f"page 180 × {SEASONS_HEIGHT_MM} mm, markers {MARKER_PT} pt, "
+          f"jitter ±{JITTER_HALF_WIDTH} category")
     # Min–max over release season × release year per regime and checkpoint:
-    # the spread each swarm shows, per regime.
+    # the spread each strip shows, per regime.
     for name, pts, x, y in [("beached %", beached_pts, "age_days", "beached_pct"),
                             ("√area (km)", area_pts, "horizon_days", "length_km")]:
         spread = pts.groupby(["regime", x])[y].agg(["min", "max", "size"]).unstack("regime")

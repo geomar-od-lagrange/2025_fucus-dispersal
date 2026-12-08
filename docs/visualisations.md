@@ -27,7 +27,7 @@ listed here should be dropped.
 | 032 | None — selects, numbers and downscales other notebooks' PNGs | Selection (primary + comparison regime) | Tables A–G · one curated reading order over 025–031 |
 | 033 | Hex shoreline-type map + beaching-vs-substrate panels | Per-run (regime + radius + season + member pair) | Flat fraction per hex (reference map: subbasin codes, key, release sites) · coastline length per hex · beached weight vs. flat fraction for the production and the substrate-inert member |
 | 034 | Bed-friction comparison | Two regimes (`bottom` vs `bottom_ub49`) + season + radius | Area / √area holding 90 % of particle-time at 30/60/90/180 d, `release_years` pooled and per year · √area ratio friction / no friction vs. horizon with interannual band · side-by-side map pair at 90 d · beached % table (production 024e member) |
-| 035 | Beaching + area time series | Overlaid (one line per regime, each at its 026 weighting tag) + season | Two stacked panels vs. age / horizon, every age-bin edge: beached % (029's CSV per regime) · √area holding 90 % of particle-time with the area on a secondary axis (026's CSVs); pooled line + per-year min–max band; `seasons` layout: the same two quantities as swarms at 10–180 d, one point per regime × season × release year |
+| 035 | Beaching + area time series | Overlaid (one line per regime, each at its 026 weighting tag) + season | Two stacked panels vs. age / horizon, every age-bin edge: beached % (029's CSV per regime) · √area holding 90 % of particle-time with the area on a secondary axis (026's CSVs); pooled line + per-year min–max band; `seasons` layout: the same two quantities as jittered strips at 10–180 d, 2 × 2 panels (rows quantity, columns regime, own y axes), one dot per season × release year, colour = season |
 | 036 | Seeding map | Regime-free (one radius) | The 872 release cells by HELCOM subbasin · land-seeded share per cell |
 | 037 | Median-age grid | Regimes as rows (or panels) + season | Median particle age per hex, with \| without beaching (`both`) or with beaching only (`weighted`), from 026's GeoJSONs |
 | 038 | Connectivity-matrix grid | Per-run (regimes + weighting + season) | regimes (default S \| F) × with \| without beaching, rows age < 30 \| < 180 d, from 028's CSVs |
@@ -778,7 +778,7 @@ resulting hex dilation shrink as resolution rises.
   `Exports/029/beached_curve_by_year_<regime>_<season>_<member>.csv` (`#`
   provenance lines, columns `age_days, release_year, beached_pct`, one row per
   age and release year) — the same shape as 026's per-year area rows, so a
-  season × year swarm reads it without a reshape. A separate file keeps the
+  season × year strip plot (035) reads it without a reshape. A separate file keeps the
   pooled CSV that 032/035 read unchanged.
 - **Displacement at beaching** — beached share (% of released) over the store's
   `disp_bin` axis (crow-flies displacement from release at the deposit
@@ -1159,7 +1159,8 @@ no parquet; it runs after 026 (every regime it draws) and 029
 | `season` | `ALL` | one release season per figure |
 | `layout` | `regimes` | `regimes`: the figure below for `season`; `seasons`: the season figure (`season` ignored) |
 | `area_quantile` | 0.9 | must be a `q` the CSV holds, else it raises |
-| `checkpoints_csv` | `10,30,60,90,120,150,180` | `seasons` layout: the swarm ages (d); one missing from an export raises |
+| `checkpoints_csv` | `10,30,60,90,120,150,180` | `seasons` layout: the strip ages (d); one missing from an export raises |
+| `seed` | 35 | `seasons` layout: RNG seed of the x jitter, printed |
 | `hex_radius` | 6000 | labels the figure only; the CSV names carry no radius |
 
 - **Two panels stacked** on one shared x axis "age / horizon T (d)", 180 mm ×
@@ -1188,46 +1189,46 @@ no parquet; it runs after 026 (every regime it draws) and 029
   the same colour at `alpha=0.3`. The pooled area can sit outside the band: it
   ranks the summed weights, which spread over more hexes than any one year's.
 - **Season figure** (`layout = "seasons"`,
-  `Figures/035/AreaTimeSeries_seasons_r<radius>m.png`, 180 × 240 mm): two
-  stacked panels, (a) beached % against age, (b) √area holding `q` against
-  horizon, at the `checkpoints_csv` ages (10, 30, 60, 90, 120, 150, 180 d) on a
-  categorical x axis. One `seaborn.swarmplot` per checkpoint holds every
-  point (no dodge): one per regime × release season × release year, (a) from
-  029's `beached_curve_by_year_<regime>_<season>_<member>.csv`, (b) from 026's
-  per-year rows (`scope` ≠ `pooled`); 2 regimes × 4 × 9 = 72 points per
-  swarm. The min–max (and count) over season × year per regime and
-  checkpoint is printed for both panels.
-  Colour = regime (default cycle, as above). Considered lines per season
-  (one row per regime); rejected, they show only the pooled value, the swarm
-  shows the interannual spread of every season in two panels. Considered a
-  dodged swarm per regime; rejected, a merged swarm keeps the regimes'
-  ranking on one column per checkpoint.
-- **Override: season by line-drawn marker.** seaborn's swarm has no `style`,
-  so the figure is drawn once (seaborn lays the swarm out at draw time), every
-  point mapped back to its row (the swarm moves x only) and redrawn with
-  `MarkerStyle(m, fillstyle="none")`: DJF `x`, MAM `+`, JJA open `o`, SON open
-  `^` — all line-drawn at one default stroke width, so no season reads as
-  heavier. The season key is drawn in a neutral grey (`color="0.2"`): a cycle
-  colour would read as a regime. Two legend rows above the panels (regimes,
-  seasons): the swarms fill every corner of both axes.
-- **Override: marker size and page height.** Markers 4.5 pt, the smallest
-  at which the four line markers are told apart in print; the page is 240 mm
-  high (near the A4-float cap) to give the swarms room. `warn_thresh=0`, and
-  the points seaborn cannot place (put at the swarm's edge) are counted per
-  swarm and printed. At 240 mm, 8 swarms have unplaced points, worst the 10 d
-  beaching swarm (27.8 %): its 36 bed-friction points lie within a few % of
-  zero. Considered taller pages, a log or
-  broken axis, dropping 10 d, or markers below 4.5 pt; rejected, height
-  barely helps (still 22 % unplaced at 400 mm) and the others lose the zero
-  baseline, the first checkpoint, or print legibility; edge pile-up accepted
-  (authors 2026-12-07).
-- **y axes**: (a) from 0, top at the next 10 % above 1.1 × the maximum;
-  (b) from 250 km (the √area minimum is ~260 km; from zero the swarms would
-  squeeze into the top half), top at the next 50 km above the maximum.
+  `Figures/035/AreaTimeSeries_seasons_r<radius>m.png`, 180 × 240 mm):
+  a 2 × 2 grid, rows (a, b) beached % against age and (c, d) √area holding
+  `q` against horizon, columns one regime each (`REGIME_LABELS` as column
+  titles), at the `checkpoints_csv` ages (10, 30, 60, 90, 120, 150, 180 d) on
+  a categorical x axis. One jittered strip per checkpoint and panel: one dot
+  per release season × release year of that regime (4 × 9 = 36), from 029's
+  `beached_curve_by_year_<regime>_<season>_<member>.csv` and 026's per-year
+  rows (`scope` ≠ `pooled`). x jitter uniform within ±0.3 of a category from
+  `np.random.default_rng(seed)` (seed printed), so every point is drawn. The min–max (and count) over season × year per regime
+  and checkpoint is printed for both quantities. Considered lines per season;
+  rejected, they show only the pooled value. Considered both regimes on one
+  shared y axis per quantity; rejected, bed-friction beaching (≤ 12 %) and
+  √area (260–320 km) squeeze under the surface values (up to ~80 %, 310–475 km).
+  Considered a seaborn swarm; rejected, at this marker size it cannot place
+  every point and piles the rest at the swarm's edge. Considered dodging by
+  season (a fixed sub-column per season); rejected (author's choice).
+- **Override: season colours from Paul Tol's muted set**, DJF indigo
+  `#332288`, MAM green `#117733`, JJA sand `#DDCC77`, SON rose `#CC6677`: the
+  regime is the column, so colour carries the season; the default cycle's
+  C0/C1 mean surface_stokes / bottom_ub49 everywhere else in the paper, and its
+  C2–C5 fail colour-vision deficiency (C2 green / C3 red: min CIEDE2000 4.6
+  under deuteranopia). Checked with the Machado et al. (2009) severity-1
+  matrices: min pairwise ΔE2000 39 normal, 20 protanopia, 18 deuteranopia,
+  24 tritanopia; L* 22 / 44 / 82 / 56, so it also separates in greyscale.
+  Considered Okabe–Ito (black, bluish green, yellow, reddish purple; 16 under
+  deuteranopia, MAM/SON 3 apart in L*), Tol bright (purple, green, yellow,
+  red; 15 under deuteranopia) and Tol muted indigo/teal/sand/purple (14
+  under protanopia); rejected, each has a weaker worst pair.
+- **Override: marker size and page height.** Plain dots of 4.5 pt, the
+  smallest that reads in print at 180 mm; the page is 240 mm high (near the
+  A4-float cap) to give the strips room. No season markers: colour alone
+  separates the seasons under every simulated CVD (author choice).
+- **y axes**: each panel autoscaled on its own points; beached % from 0. A
+  6 % headroom above the autoscaled top keeps the top-right panel letter
+  clear of the highest point.
 - **Missing export** — a regime whose area CSV is absent is printed as
-  `MISSING:` and left out (a one-regime interim still draws); no area CSV at
-  all raises, and so does a missing beaching curve (panel (a) would
-  otherwise silently vanish under the two-panel name).
+  `MISSING:` and left out of either layout (a one-regime interim still
+  draws, with one column in the seasons grid); no area CSV at all raises, and
+  so does having no beaching curve at all (a single missing curve is printed
+  as `MISSING:`).
 - A computed table of the plotted values is printed; no export of its own.
 
 `output_root/Figures/035/AreaTimeSeries_<season>_r<radius>m.png`, 180 mm
