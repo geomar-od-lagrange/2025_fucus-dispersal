@@ -20,7 +20,8 @@ An illustration of the run setup: `n_tracks` full trajectories (hourly
 positions, release to `max_age_days`) per regime, overlaid on one map with
 the model coastline and `006`'s subbasin borders, one default-cycle colour
 per regime, each cut at a beaching time drawn from the production
-beaching model and marked with a dot there.
+beaching model: the figure shows the coverage under beaching, not where
+beaching happens.
 
 **Sampling.** Releases are matched on the release date (zarr name) and
 the trajectory index. `010` seeds `particles_per_cell` particles per
@@ -37,8 +38,8 @@ zarr, the drifter set every beaching store counts.
 the running sum of 024e's per-hour exponent, rebuilt from the sidecar with
 024e's code. The beaching time `T*` has `P(T* > h) = W(h)`; inverse-
 transform sampling draws `u ~ U(0, 1)` per track and sets `T*` to the first
-hour with `W(h) < u`. The track is drawn to `T*` with a dot there (the
-hour and position where 024e books the beached weight); a track with
+hour with `W(h) < u`. The track is drawn to `T*` (the hour where 024e
+books the beached weight); a track with
 `W ≥ u` over the whole window runs to `max_age_days`.
 
 **Read cost.** The zarrs are chunked along `trajectory`, so a scattered
@@ -110,9 +111,6 @@ trap_wall = 0.0
 output_dt_hours = 1
 # Hex radius of the sidecars and the 024e store checked against.
 hex_radius = 6000
-# Beaching dots: regime colour, thin black edge; see the figure cell.
-beach_marker_size = 1.5
-beach_marker_lw = 0.15
 
 # Map extent (degrees), as 026.
 lon_min = 9.0
@@ -449,16 +447,6 @@ for i, r in enumerate(regimes):
         [t[: h + 1] for t, h in zip(tracks[r], cut_h[r])],
         colors=f"C{i}", linewidths=line_lw, alpha=line_alpha, zorder=2,
     ))
-for i, r in enumerate(regimes):
-    # Override: small regime-coloured dots with a thin black edge at the
-    # beaching points, on top of everything so the coastline and the other
-    # regime's tracks do not hide them (docs/visualisations.md).
-    end = tracks[r][np.flatnonzero(cut[r]), cut_h[r][cut[r]]]
-    ax.plot(
-        end[:, 0], end[:, 1], linestyle="none", marker="o", color=f"C{i}",
-        markersize=beach_marker_size, markeredgecolor="black",
-        markeredgewidth=beach_marker_lw, zorder=4,
-    )
 # Override: mid-grey borders under the black coastline (026 rationale)
 basin_borders.plot(ax=ax, color="0.5", linewidth=basin_border_lw, zorder=basin_border_zorder)
 coast.plot(ax=ax, color="black", linewidth=0.5, zorder=3.6)
@@ -475,11 +463,7 @@ ax.set_aspect(1 / np.cos(np.radians(0.5 * (lat_min + lat_max))), anchor="N")
 ax.set_xticks([])
 ax.set_yticks([])
 ax.legend(
-    handles=[Line2D([], [], color=f"C{i}", label=REGIME_LABELS[r]) for i, r in enumerate(regimes)]
-    + [Line2D(
-        [], [], linestyle="none", marker="o", color=f"C{i}", markeredgecolor="black",
-        label=f"beached ({REGIME_LABELS[r]})",
-    ) for i, r in enumerate(regimes)],
+    handles=[Line2D([], [], color=f"C{i}", label=REGIME_LABELS[r]) for i, r in enumerate(regimes)],
     loc="upper left",
 )
 
