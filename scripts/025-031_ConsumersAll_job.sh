@@ -45,8 +45,8 @@
 # reports no FAIL for it; an explicit REGIMES (the chain sets one) is taken as
 # given, and a missing store then fails its unit.
 #
-# 035 draws the 026 area exports and the 029 beaching curves of every
-# regime, so the 035 units run as a second wave after every other unit has
+# 035 draws the 026 area exports and the 029 beaching curves of both its
+# regimes, so the 035 units run as a second wave after every other unit has
 # finished; the first wave is one flat pool with no ordering between its
 # units.
 #

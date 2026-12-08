@@ -650,8 +650,9 @@ for regime in beaching_regimes:
             continue
         counts = pd.read_csv(paths["n_obs"])
         unweighted = pd.read_csv(paths["unweighted"])
-        # 028 adds a target "beached" row to weighted CSVs; it is not a subbasin.
-        weighted = pd.read_csv(paths["weighted"]).query("target_subbasin != 'beached'")
+        # Keep subbasin targets only: 028 adds a "beached" target to weighted CSVs.
+        weighted = pd.read_csv(paths["weighted"])
+        weighted = weighted[weighted["target_subbasin"].isin(unweighted["target_subbasin"])]
         by_origin = counts.groupby("origin_subbasin")["n_obs"].sum()
         share = 100.0 * by_origin / by_origin.sum()
         for origin in share.nlargest(n_top_origins).index:

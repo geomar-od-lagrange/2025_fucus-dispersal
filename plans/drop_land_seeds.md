@@ -40,17 +40,17 @@ per-hex relative difference has median 0.9 %, p90 3.7 % and p99 24 %. Sliver
 and zero-water hexes are hit hardest (up to 39×). The area holding 90 % moves
 by 0.05 %. 024g target subbasins move by 0.06 % of samples, with at most
 24 % in one cell. The same label feeds 024e `beach_hex`, so the "where
-stranded" maps shift too.
+beached" maps shift too.
 
 ## Store audit
 
 | store | land seeds | code | paper consumers |
 |---|---|---|---|
 | 024 counts | **held**, as `release_hex = target_hex = -1` rows (34.6 % of n_obs < 180 d) | `024_BuildHexAggregates.py:150` `where(ds.land_seed == 0)` NaN-masks them and `hex_connectivity_dask` labels them -1; validation `:183` allows -1 | 026, 026a, 026b, 025, 034 filter `release_hex >= 0` (026 `:335/:338`, 026a `:368/:374`, 026b `:305`, 025 `:302`, 034 `:327/:329`), so no figure value includes them. Figs: 026 unweighted maps, 026a unweighted T180, 034 map and length, 035 (via 026 area CSVs), 037, 040 |
-| 024b distance | excluded | `024b_BuildHexDistance.py:176` NaN-mask, then `ddf[ddf["release_hex"] >= 0]` (`:188`) | 027 (no paper figure) |
-| 024c connectivity | **held**, as `origin_subbasin = -1` (mixed with real drifters released outside named subbasins) | `024c_BuildHexConnectivity.py:118-121` `.fillna(-1)` on the counts' `release_hex = -1` | 028 unweighted drops origin −1 from every matrix (`:437`, `:826`), but its "dropped" share includes them. That is paper FACTS `main.tex:677-678` (surface_stokes 38.6 %, bottom 34.9 %, bottom_ub49 34.8 %). 038 and 032 Table C read 028 CSVs |
+| 024b distance | excluded | `024b_BuildHexDistance.py:176` NaN-mask, then `ddf[ddf["release_hex"] >= 0]` (`:195`) | 027 (no paper figure) |
+| 024c connectivity | **held**, as `origin_subbasin = -1` (mixed with real drifters released outside named subbasins) | `024c_BuildHexConnectivity.py:112-114` `.fillna(-1)` on the counts' `release_hex = -1` | 028 unweighted drops origin −1 from every matrix (`:437`, `:826`), but its "dropped" share includes them. That is paper FACTS `main.tex:677-678` (surface_stokes 38.6 %, bottom 34.9 %, bottom_ub49 34.8 %). 038 and 032 Table C read 028 CSVs |
 | 024d sidecar | excluded | `024d_BuildBeachingForcing.py:656` `real = isfinite(lon[:,0]) & (land_seed == 0)` | via 024e/f/g |
-| 024e/f/g | excluded (they read the sidecar only) | none needed | 029, 030, 031, 034 (stranded %), 035, 026/026a weighted, 028/038 weighted, 032 |
+| 024e/f/g | excluded (they read the sidecar only) | none needed | 029, 030, 031, 033, 034 (beached %), 035, 026/026a weighted, 028/038 weighted, 032 |
 | 036 | reads `land_seed` from the trajectory zarrs | `036_SeedingMap.py:176` | seeding map and FACTS `main.tex:96` |
 | 039 | excluded | `land_seed == 0` | trajectory overview |
 
@@ -93,10 +93,11 @@ Costs are taken from sacct of the last production jobs.
 | 4 | 024d | 3 regimes × 686 zarrs | 50–52 min on 584 cores per regime (24921777, 24930591/2), about +25 % for labelling | independent of 1–3 |
 | 5 | 024efg | 3 regimes, every member | 19–32 min on 584 cores per regime (24930594/5, 24930311) | afterok 4 |
 | 6 | 025–031 ConsumersAll | 1 job | ~55 min on 12 × 8 cores (24930596) | afterok 1, 2, 5 |
-| 7 | 032, 034, 035, 037, 038, 040 | 1 job each | ≤ 1 h each (time limits 15 min to 1 h) | 035 and 040 after 026 and 029; 037 after 026; 038 after 028 |
+| 7 | 032, 033, 034, 035, 037, 038, 040 | 1 job each | ≤ 1 h each (time limits 15 min to 1 h) | 035 and 040 after 026 and 029; 037 after 026; 038 after 028 |
 
-033, 036 and 039 do not change: 039 checks only per-release-hex residuals,
-which do not depend on the hex labels.
+036, 039 and 041 do not change: 039 and 041 check only per-release-hex
+residuals, and `release_hex` is already exact `hp.label` (024d:713). 033
+does change: it groups 024e by `beach_hex`.
 
 `scripts/submit_downstream_chain.sh` already encodes stages 1–6. Use it
 without the 010 dependency, or with the per-stage submit scripts.
@@ -115,7 +116,7 @@ Considered and rejected, unless the authors prefer the shortcut:
 - `docs/visualisations.md:225-233`: replace the "~34.9 % of raw `n_obs` …
   land-seeded releases dominate" paragraph. Only `target_hex = -1` exits
   remain.
-- `docs/visualisations.md:619-620` and `:1254`: the counts store no longer
+- `docs/visualisations.md:627`, `:1262` and `:535`: the counts store no longer
   holds land seeds.
 - `docs/beaching.md:48`: `hex` is labelled at the exact position with the
   key's `HexProj`, as in 024. Note the cost.
@@ -131,7 +132,7 @@ Considered and rejected, unless the authors prefer the shortcut:
 - Refresh every hex-resolved value from a 024e/f/g product after step 5.
   This covers the 029 peak-hexagon % in the captions at `:737-757`, the
   035 weighted areas, 037 median ages, the 038 +s cells and closure, 030,
-  and 032 Table C. Released and stranded counts (e.g. 37 460 957) do not
+  and 032 Table C. Released and beached counts (e.g. 37 460 957) do not
   change.
 
 ## 036 (seeding map)
@@ -141,7 +142,7 @@ Considered and rejected, unless the authors prefer the shortcut:
 behind the "≈ 35 % over land" sentence. It reads `land_seed` from the
 trajectory zarrs, not from any store, so this plan does not touch it. Only its
 docstring reference to "024's `release_hex = -1`" (`036_SeedingMap.py:166`,
-`docs/visualisations.md:1254`) needs to go.
+`docs/visualisations.md:1262`) needs to go.
 
 ## Verification (tmp_drop_land_seeds/)
 

@@ -189,7 +189,8 @@ print(f"release dates with both sidecars: {len(dates)}")
 rng = np.random.default_rng(seed)
 print(f"RNG seed: {seed}")
 if release_date:
-    date = next(d for d in dates if d.startswith(release_date))
+    date = next((d for d in dates if d.startswith(release_date)), None)
+    assert date is not None, f"no release date {release_date!r} with both sidecars"
 else:
     date = dates[rng.integers(len(dates))]
 print(f"release date: {date}")
@@ -229,6 +230,7 @@ def beaching_exponent(w_on, dist, ff):
 
 ```python
 sc = {}
+n_traj_source = {}
 a = {}
 W = {}
 for r in regimes:
@@ -236,7 +238,8 @@ for r in regimes:
     assert ds.attrs["band_max_m"] >= band_m, (ds.attrs["band_max_m"], band_m)
     assert ds.attrs["window_days"] >= max_age_days, (ds.attrs["window_days"], max_age_days)
     assert ds.attrs["hex_radius"] == hex_radius, (ds.attrs["hex_radius"], hex_radius)
-    sc[r] = ds[["w_on", "dist", "ff"]].isel(obs=slice(0, max_age_h)).load()
+    n_traj_source[r] = ds.attrs["n_traj_source"]
+    sc[r] = ds[["w_on", "dist", "ff", "hex"]].isel(obs=slice(0, max_age_h)).load()
     _, _, a[r] = beaching_exponent(sc[r].w_on.values, sc[r].dist.values, sc[r].ff.values)
     W[r] = np.exp(-np.cumsum(a[r], axis=1))
     print(
@@ -296,12 +299,14 @@ def first_below(W, x):
 def event_losses(a_row):
     """Weight loss `1 − exp(−Σa)` of each beaching event of one drifter."""
     hours = np.flatnonzero(a_row > 0)
-    runs = np.split(hours, np.flatnonzero(np.diff(hours) >= steps_merge_gap_hours) + 1)
+    runs = np.split(hours, np.flatnonzero(np.diff(hours) > steps_merge_gap_hours) + 1)
     return np.array([1 - np.exp(-a_row[run].sum()) for run in runs if run.size])
 
 
 traj_s = sc[regime_surface].trajectory.values
 traj_c = sc[regime_contrast].trajectory.values
+# Twins pair by index, so both regimes must have seeded the same trajectories.
+assert len(set(n_traj_source.values())) == 1, (date, n_traj_source)
 W_s = W[regime_surface]
 W_end = W_s[:, -1]
 
@@ -330,7 +335,9 @@ for i in np.flatnonzero(W_end <= steps_w_end_max):
 print(f"steps: {steps.sum():,} drifters (of {(W_end <= steps_w_end_max).sum():,} with W_end <= {steps_w_end_max})")
 
 dist_s = sc[regime_surface].dist.values
-far_share = (dist_s == 255).mean(axis=1)
+# Hours beyond the band with a position (024d writes dist 255 for both
+# "beyond band_max_m" and "no position"; hex is -1 only without one).
+far_share = ((dist_s == 255) & (sc[regime_surface].hex.values >= 0)).mean(axis=1)
 band_share = ((dist_s.astype("int16") * 25 < band_m) & (dist_s != 255)).mean(axis=1)
 intact = W_end >= offshore_w_end_min
 offshore = intact & (band_share <= offshore_band_share_max) & (far_share >= offshore_far_share_min)
