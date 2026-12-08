@@ -16,101 +16,95 @@ jupyter:
 
 # Beaching time series: the rate model along single drifters
 
-How the production beaching model plays out along a few real drifters.
-Per drifter, five panels share the age axis (hourly, `[0, max_age_days)`):
+How the production beaching model plays out along a few real drifters,
+the author's pick (`cases`). Two figures:
+
+**Time series.** Per drifter (one column each), five panels share the age
+axis (hourly, `[0, max_age_days)`):
 
 1. distance to land (the sidecar's `dist`, 25 m steps; beyond the sampled
    `band_max_m` it is not resolved and left blank), the `band_m` band marked;
 2. onshore Stokes `w_on`, the threshold `w_c` marked;
 3. the shore trap factor `trap = trap_wall + (trap_flat − trap_wall)·ff/100`,
    shown in band only (outside it the rate is zero whatever the shore);
-4. the beaching rate `1/τ` (h⁻¹) on a linear axis: `τ = ∞` outside the band
-   or below `w_c` maps to 0, where a log-`τ` axis would be blank most of
-   the time;
+4. the beaching time scale `τ` (h) on a log axis, one dot per hour with a
+   finite `τ`; blank where `τ = ∞` (outside the band or `w_on < w_c`);
 5. the surviving weight `W = exp(−A)`, `A` the running sum of the per-hour
-   exponent `a = Δt/τ`.
+   exponent `a = Δt/τ`, linear, with guides at the map's tint-class edges
+   `w_hi`, `w_lo`.
 
-Everything comes from the `024d` beaching-forcing sidecar with `024e`'s
-per-step exponent, copied (notebooks own their utilities), at the rate-model
-`member`; the residual is validated against `024e` as `039` does.
+**Map.** The same drifters' tracks over `[0, max_age_days)`, line
+tint encoding `W(t)`, on the model coastline with its points coloured
+by shore class (flat fraction of the BSH coastline), `006`'s subbasin
+borders, and a zoom inset on one drifter.
 
-**Selection.** One release date (`release_date`, or drawn with the seeded
-RNG from the dates that have both regimes' sidecars). Its two sidecars are
-reduced whole and every real drifter (the sidecar's `trajectory` coord:
-`land_seed == 0`, finite release position) is classified by explicit
-criteria, thresholds in the parameters cell; the same RNG draws one
-drifter per case:
+Everything beaching-related comes from the `024d` beaching-forcing sidecar
+with `024e`'s per-step exponent, copied (notebooks own their utilities), at
+the rate-model `member`; per `(regime, release date)` used, the residual is
+validated against `024e` as `039` does. Tracks come from the `010`
+trajectory zarrs.
 
-| case | regime | criterion |
-|---|---|---|
-| fast | `regime_surface` | `W` first drops below `fast_w_hi` at age ≥ `fast_onset_min_days`, then below `fast_w_lo` within ≤ `fast_window_hours`; its matched twin (below) is a real drifter with ≥ `twin_band_min_hours` in band |
-| steps | `regime_surface` | `steps_n_min`–`steps_n_max` beaching events each removing ≥ `steps_drop_min` of the weight at its onset, none more than `steps_drop_max`, and `W(max_age_days)` ≤ `steps_w_end_max` |
-| offshore | `regime_surface` | `W(max_age_days)` ≥ `offshore_w_end_min`, at most `offshore_band_share_max` of the hours in band and at least `offshore_far_share_min` beyond the sampled `band_max_m` |
-| twin | `regime_contrast` | the matched twin of the fast case: same release date and trajectory index, i.e. the same release cell and slot (`010` seeds cells in a fixed order; see `039`); the within-cell position is jittered per run, so the twins start in the same cell, not at the same point |
+**Selection.** `cases` lists the drifters as
+`label|regime|YYYYMMDD|trajectory` separated by `;`, coloured C0, C1, …
+of the default cycle in that order. Each must be a real drifter (in the
+sidecar's `trajectory` coord: `land_seed == 0`, finite release position).
 
-A beaching event is a run of hours with `a > 0`, runs separated by fewer
-than `steps_merge_gap_hours` merged; its weight loss is
-`1 − exp(−Σ a)` over the run, the share of the weight at its onset it
-removes.
-
-**Layout.** Cases as columns, quantities as rows, each row on one y scale:
-one figure, every quantity compared across cases at a glance.
-
-Reads `w_on`, `dist`, `ff` of two sidecars and the `024e` month partition
-per regime; no Dask cluster.
+No Dask cluster.
 
 ```python
+import textwrap
 import time
 from pathlib import Path
 
+import geopandas as gpd
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 import xarray as xr
+from matplotlib.collections import LineCollection
+from matplotlib.colors import to_rgb
+from pyproj import Transformer
+from shapely.geometry import box
+from shapely.ops import unary_union
 ```
 
 # Parameters
 
 ```python tags=["parameters"]
-# Read root of the 024d sidecars and the 024e store; write root for the figure.
+# Read root of the trajectory zarrs, the 024d sidecars, the 024e store and
+# the 006 borders; write root for the figures.
 output_root = "../output"
-# Regime of the fast, steps and offshore cases, and of the matched twin.
-regime_surface = "surface_stokes"
-regime_contrast = "bottom_ub49"
-# Release date "YYYYMMDD"; empty = drawn from release_years with the RNG.
-release_date = ""
-# Release years the date is drawn from: "first-last" (inclusive) or one year.
-release_years = "2016-2024"
-# RNG seed of the date and case draws.
-seed = 20261208
+# Read root of the data twin: BSH static grid, wet-cell coastline, shore class.
+data_root = "../data"
+# Drifters drawn: "label|regime|YYYYMMDD|trajectory;...", coloured C0, C1, ...
+cases = (
+    "one event|surface_stokes|20160225|65587;"
+    "partial steps|surface_stokes|20190829|81677;"
+    "no beaching (steep shores)|surface_stokes|20160225|12187;"
+    "bottom, bed friction|bottom_ub49|20190829|70488"
+)
 # Window from release (days); obs are hourly.
 max_age_days = 180
-
-# --- selection criteria ---
-# fast: W < fast_w_hi first at age >= fast_onset_min_days, then W < fast_w_lo
-# within fast_window_hours.
-fast_w_hi = 0.9
-fast_w_lo = 0.1
-fast_window_hours = 24
-fast_onset_min_days = 5.0
-# steps: events = runs of a > 0, merged across gaps < steps_merge_gap_hours.
-steps_merge_gap_hours = 120
-steps_drop_min = 0.1
-steps_drop_max = 0.8
-steps_n_min = 3
-steps_n_max = 6
-steps_w_end_max = 0.2
-# offshore: W at the window end, the largest share of hours in band and the
-# smallest share beyond band_max_m (a drifter with almost no in-band hours is
-# typically one held still a few cells off the coast, not one offshore).
-offshore_w_end_min = 0.99
-offshore_band_share_max = 0.2
-offshore_far_share_min = 0.25
-# twin: the fast case's bed twin spends at least this many hours in band, so
-# the contrast is a coastal bed drifter, not one that never meets the band.
-twin_band_min_hours = 240
-# Line width (pt) of the time series; see the figure cell for the rationale.
+# Line width (pt) of time series and tracks; see the figure cells.
 line_lw = 0.8
+# Time series: y range (h) of the log tau row; 1000 h holds tau_strong/trap
+# down to trap ~0.003 (the partial-steps case reaches 300 h).
+tau_axis_min_h = 1.0
+tau_axis_max_h = 1000.0
+# Map: W(t) class edges of the track tint (W >= w_hi full colour, w_lo <= W
+# < w_hi lighter, W < w_lo pale).
+w_hi = 0.5
+w_lo = 0.25
+# Map: zoom inset extent (degrees), on the bottom drifter.
+zoom_lon_min = 10.12
+zoom_lon_max = 10.45
+zoom_lat_min = 55.70
+zoom_lat_max = 56.10
+# Map: margin (degrees) around all tracks.
+map_margin_deg = 0.6
+# Subbasin borders: width (pt) and zorder, as every map.
+basin_border_lw = 1.1
+basin_border_zorder = 1
 
 # --- 024e's rate model, production member ---
 # Rate-model member (docs/beaching.md); the tag built from the parameters
@@ -132,10 +126,13 @@ hex_radius = 6000
 ```python
 t_start = time.time()
 output_root = Path(output_root)
-regimes = [regime_surface, regime_contrast]
-first_year, _, last_year = release_years.partition("-")
-years_read = range(int(first_year), int(last_year or first_year) + 1)
+data_root = Path(data_root)
 max_age_h = max_age_days * 24
+picked = pd.DataFrame(
+    [c.split("|") for c in cases.split(";")], columns=["label", "regime", "date", "trajectory"]
+).astype({"trajectory": int})
+picked["colour"] = [f"C{j}" for j in range(len(picked))]
+print(picked.to_string())
 
 REGIME_LABELS = {
     "surface_stokes": "surface + Stokes",
@@ -143,15 +140,9 @@ REGIME_LABELS = {
     "bottom": "bottom",
     "bottom_ub49": "bottom, bed friction",
 }
-CASE_LABELS = {
-    "fast": "one event",
-    "steps": "partial steps",
-    "offshore": "offshore",
-    "twin": "bed twin",
-}
 
 # Print-ready: 180 mm page width, 300 dpi (docs/visualisations.md); the
-# height gives each of the five rows ~25 mm.
+# time-series height gives each of the five rows ~25 mm.
 FIGURE_WIDTH_IN = 180 / 25.4
 FIGURE_HEIGHT_IN = 150 / 25.4
 FIGURE_DPI = 300
@@ -170,30 +161,6 @@ member_tag = (
 ).replace(".", "p")
 assert member_tag == member, (member_tag, member)
 print(f"member: {member}")
-```
-
-# Release date
-
-A date counts when both regimes have a sidecar for it.
-
-```python
-sidecars = {}
-for r in regimes:
-    sidecars[r] = {}
-    for year in years_read:
-        for sc in sorted((output_root / "BeachingForcing" / r / str(year)).glob("*.zarr")):
-            sidecars[r][sc.name.split("_")[2]] = sc
-dates = sorted(set(sidecars[regime_surface]) & set(sidecars[regime_contrast]))
-print(f"release dates with both sidecars: {len(dates)}")
-
-rng = np.random.default_rng(seed)
-print(f"RNG seed: {seed}")
-if release_date:
-    date = next((d for d in dates if d.startswith(release_date)), None)
-    assert date is not None, f"no release date {release_date!r} with both sidecars"
-else:
-    date = dates[rng.integers(len(dates))]
-print(f"release date: {date}")
 ```
 
 # Exponent per hour
@@ -228,37 +195,28 @@ def beaching_exponent(w_on, dist, ff):
     return in_band, r, a
 ```
 
+# Sidecars and validation against 024e
+
+Per `(regime, release date)` used, the whole sidecar is reduced and its
+residual `Σ W(max_age_days)` per `release_hex` compared with that date's
+`beach_hex == -1` rows of the 024e month partition, whose attrs must also
+carry this rate-model point (024e stores weights per
+`(release_hex, release_doy)`, not per trajectory). The picked drifters'
+rows are kept.
+
 ```python
-sc = {}
-n_traj_source = {}
-a = {}
-W = {}
-for r in regimes:
-    ds = xr.open_zarr(sidecars[r][date])
+rows = {}  # case index: sidecar row Dataset (w_on, dist, ff) and its a, W
+for (r, date), grp in picked.groupby(["regime", "date"]):
+    sidecar = next((output_root / "BeachingForcing" / r / date[:4]).glob(f"*_{date}T*.zarr"))
+    ds = xr.open_zarr(sidecar)
     assert ds.attrs["band_max_m"] >= band_m, (ds.attrs["band_max_m"], band_m)
     assert ds.attrs["window_days"] >= max_age_days, (ds.attrs["window_days"], max_age_days)
     assert ds.attrs["hex_radius"] == hex_radius, (ds.attrs["hex_radius"], hex_radius)
-    n_traj_source[r] = ds.attrs["n_traj_source"]
-    sc[r] = ds[["w_on", "dist", "ff", "hex"]].isel(obs=slice(0, max_age_h)).load()
-    _, _, a[r] = beaching_exponent(sc[r].w_on.values, sc[r].dist.values, sc[r].ff.values)
-    W[r] = np.exp(-np.cumsum(a[r], axis=1))
-    print(
-        f"{r}: {sc[r].sizes['trajectory']:,} real drifters; beached by {max_age_days} d "
-        f"{100 * (1 - W[r][:, -1].mean()):.1f} %"
-    )
-print(f"sidecars read and reduced: {time.time() - t_start:.0f} s")
-```
+    sc = ds[["w_on", "dist", "ff"]].isel(obs=slice(0, max_age_h)).load()
+    _, _, a = beaching_exponent(sc.w_on.values, sc.dist.values, sc.ff.values)
+    W = np.exp(-np.cumsum(a, axis=1))
 
-# Validation against 024e
-
-024e stores weights per `(release_hex, release_doy)`, not per trajectory.
-Per regime the residual `Σ W(max_age_days)` per `release_hex` of the whole
-sidecar is compared with that date's `beach_hex == -1` rows of the 024e
-month partition, whose attrs must also carry this rate-model point.
-
-```python
-for r in regimes:
-    ours = pd.Series(W[r][:, -1]).groupby(sc[r].release_hex.values).sum()
+    ours = pd.Series(W[:, -1]).groupby(sc.release_hex.values).sum()
     part = (
         output_root / "HexAggregates"
         / f"HexAgg_beaching_r{hex_radius}m_{r}_{date[:4]}_m{date[4:6]}_{member}.parquet"
@@ -272,166 +230,283 @@ for r in regimes:
     }.items():
         assert store.attrs[k] == v, (part.name, k, store.attrs[k], v)
     theirs = (
-        store.loc[(store.release_doy == sc[r].attrs["release_doy"]) & (store.beach_hex == -1)]
+        store.loc[(store.release_doy == sc.attrs["release_doy"]) & (store.beach_hex == -1)]
         .set_index("release_hex")["weight"]
         .reindex(ours.index, fill_value=0.0)
     )
     rel = ((ours - theirs).abs() / ours.clip(lower=1e-12)).max()
     print(
-        f"{r} {date}: {ours.size} release hexes, residual {ours.sum():,.2f} "
-        f"(ours) vs {theirs.sum():,.2f} (024e {part.name}); max rel. diff {rel:.1e}"
+        f"{r} {date}: {sc.sizes['trajectory']:,} real drifters, {ours.size} release hexes, "
+        f"residual {ours.sum():,.2f} (ours) vs {theirs.sum():,.2f} (024e {part.name}); "
+        f"max rel. diff {rel:.1e}"
     )
     assert rel < 1e-5, (r, date, rel)
+
+    for j, traj in grp.trajectory.items():
+        k = int(np.searchsorted(sc.trajectory.values, traj))
+        assert sc.trajectory.values[k] == traj, f"{r} {date} #{traj} is not a real drifter"
+        rows[j] = (sc.isel(trajectory=k), a[k], W[k])
+print(f"sidecars read and validated: {time.time() - t_start:.0f} s")
 ```
 
-# Candidates
-
-Each criterion of the table above, on the `regime_surface` sidecar.
-
-
 ```python
-def first_below(W, x):
-    """First hour with `W < x` per row; -1 where `W` never drops below `x`."""
-    below = W < x
-    return np.where(below.any(axis=1), below.argmax(axis=1), -1)
-
-
-def event_losses(a_row):
-    """Weight loss `1 − exp(−Σa)` of each beaching event of one drifter."""
-    hours = np.flatnonzero(a_row > 0)
-    runs = np.split(hours, np.flatnonzero(np.diff(hours) > steps_merge_gap_hours) + 1)
-    return np.array([1 - np.exp(-a_row[run].sum()) for run in runs if run.size])
-
-
-traj_s = sc[regime_surface].trajectory.values
-traj_c = sc[regime_contrast].trajectory.values
-# Twins pair by index, so both regimes must have seeded the same trajectories.
-assert len(set(n_traj_source.values())) == 1, (date, n_traj_source)
-W_s = W[regime_surface]
-W_end = W_s[:, -1]
-
-t_hi = first_below(W_s, fast_w_hi)
-t_lo = first_below(W_s, fast_w_lo)
-dist_c = sc[regime_contrast].dist.values
-twin_band_h = pd.Series(
-    ((dist_c.astype("int16") * 25 < band_m) & (dist_c != 255)).sum(axis=1), index=traj_c
-)
-has_twin = np.isin(traj_s, traj_c)
-coastal_twin = has_twin.copy()
-coastal_twin[has_twin] = twin_band_h.loc[traj_s[has_twin]].to_numpy() >= twin_band_min_hours
-fast = (t_lo >= 0) & (t_hi >= fast_onset_min_days * 24) & (t_lo - t_hi <= fast_window_hours)
-print(
-    f"fast: {fast.sum():,} drifters, {(fast & has_twin).sum():,} with a "
-    f"{regime_contrast} twin, {(fast & coastal_twin).sum():,} of those with "
-    f">= {twin_band_min_hours} h in band; real in both: {has_twin.sum():,} of {traj_s.size:,}"
-)
-fast &= coastal_twin
-
-steps = np.zeros(traj_s.size, dtype=bool)
-for i in np.flatnonzero(W_end <= steps_w_end_max):
-    loss = event_losses(a[regime_surface][i])
-    n = (loss >= steps_drop_min).sum()
-    steps[i] = (steps_n_min <= n <= steps_n_max) and loss.max() <= steps_drop_max
-print(f"steps: {steps.sum():,} drifters (of {(W_end <= steps_w_end_max).sum():,} with W_end <= {steps_w_end_max})")
-
-dist_s = sc[regime_surface].dist.values
-# Hours beyond the band with a position (024d writes dist 255 for both
-# "beyond band_max_m" and "no position"; hex is -1 only without one).
-far_share = ((dist_s == 255) & (sc[regime_surface].hex.values >= 0)).mean(axis=1)
-band_share = ((dist_s.astype("int16") * 25 < band_m) & (dist_s != 255)).mean(axis=1)
-intact = W_end >= offshore_w_end_min
-offshore = intact & (band_share <= offshore_band_share_max) & (far_share >= offshore_far_share_min)
-print(
-    f"offshore: {offshore.sum():,} drifters of {intact.sum():,} with W_end >= "
-    f"{offshore_w_end_min}; those {intact.sum():,} spend a median "
-    f"{100 * np.median(band_share[intact]):.0f} % of hours in band and "
-    f"{100 * np.median(far_share[intact]):.0f} % beyond {sc[regime_surface].attrs['band_max_m']:g} m"
-)
-```
-
-# Draw one drifter per case
-
-```python
-picked = {}  # case: (regime, sidecar row)
-for case, cand in {"fast": fast, "steps": steps, "offshore": offshore}.items():
-    assert cand.any(), f"no {case} candidate on {date}"
-    picked[case] = (regime_surface, rng.choice(np.flatnonzero(cand)))
-twin_row = np.searchsorted(traj_c, traj_s[picked["fast"][1]])
-assert traj_c[twin_row] == traj_s[picked["fast"][1]]
-picked["twin"] = (regime_contrast, twin_row)
-
-rows = []
-for case, (r, i) in picked.items():
-    loss = event_losses(a[r][i])
-    d = sc[r].dist.values[i]
-    rows.append({
-        "case": case,
-        "regime": r,
-        "trajectory": int(sc[r].trajectory.values[i]),
-        "release_hex": int(sc[r].release_hex.values[i]),
+summary = []
+for j, case in picked.iterrows():
+    s, a, W = rows[j]
+    d = s.dist.values
+    summary.append({
+        "case": case.label,
+        "release_hex": int(s.release_hex),
         "band_h": int(((d.astype("int16") * 25 < band_m) & (d != 255)).sum()),
         "beyond_band_max_h": int((d == 255).sum()),
-        "rate_on_h": int((a[r][i] > 0).sum()),
-        "events_ge_min": int((loss >= steps_drop_min).sum()),
-        "largest_event_loss": float(loss.max()) if loss.size else 0.0,
-        **{f"W_{t}d": float(W[r][i, t * 24 - 1]) for t in (30, 90, max_age_days)},
+        "rate_on_h": int((a > 0).sum()),
+        **{f"W_{t}d": float(W[t * 24 - 1]) for t in (30, 90, max_age_days)},
     })
-print(pd.DataFrame(rows).set_index("case").round(3).to_string())
+print(pd.DataFrame(summary).set_index("case").round(3).to_string())
 ```
 
-# Figure
+# Time-series figure
+
+Cases as columns, quantities as rows, each row on one y scale: every
+quantity compared across cases at a glance. Each column in its case's map
+colour.
 
 ```python
 age = xr.DataArray(
     np.arange(max_age_h) / 24, dims="obs", attrs={"long_name": "age", "units": "d"}
 )
-panels = {}
-for case, (r, i) in picked.items():
-    dist = sc[r].dist.values[i]
+fig, axes = plt.subplots(5, len(picked), sharex=True, sharey="row", layout="constrained")
+fig.set_size_inches(FIGURE_WIDTH_IN, FIGURE_HEIGHT_IN)
+for j, case in picked.iterrows():
+    s, a, W = rows[j]
+    dist = s.dist.values
     in_band = (dist.astype("int16") * 25 < band_m) & (dist != 255)
-    trap = trap_wall + (trap_flat - trap_wall) * sc[r].ff.values[i] / 100
+    trap = trap_wall + (trap_flat - trap_wall) * s.ff.values / 100
     # Short labels: a 25 mm row holds no more; the markdown above spells them out.
-    panels[case] = xr.Dataset(
+    panel = xr.Dataset(
         {
             "dist": ("obs", np.where(dist != 255, dist * 0.025, np.nan),
                      {"long_name": "distance", "units": "km"}),
-            "w_on": ("obs", sc[r].w_on.values[i].astype("float32"),
+            "w_on": ("obs", s.w_on.values.astype("float32"),
                      {"long_name": "$w_\\mathrm{on}$", "units": "m s⁻¹"}),
             "trap": ("obs", np.where(in_band, trap, np.nan), {"long_name": "trap"}),
-            "inv_tau": ("obs", a[r][i] / output_dt_hours, {"long_name": "1/τ", "units": "h⁻¹"}),
-            "W": ("obs", W[r][i], {"long_name": "W"}),
+            "tau": ("obs", np.where(a > 0, output_dt_hours / np.where(a > 0, a, 1.0), np.nan),
+                    {"long_name": "τ", "units": "h"}),
+            "W": ("obs", W, {"long_name": "W"}),
         },
         coords={"age": age},
     ).swap_dims(obs="age")
-
-fig, axes = plt.subplots(5, len(panels), sharex=True, sharey="row", layout="constrained")
-fig.set_size_inches(FIGURE_WIDTH_IN, FIGURE_HEIGHT_IN)
-for j, (case, ds) in enumerate(panels.items()):
-    r, i = picked[case]
-    for k, v in enumerate(ds.data_vars):
+    for k, v in enumerate(panel.data_vars):
+        if v == "tau":
+            # Override: dots, no line; finite-τ hours are often isolated and a
+            # line through NaN gaps would drop them. Small, in the case colour.
+            panel[v].plot(ax=axes[k, j], linestyle="none", marker=".", markersize=2,
+                          color=case.colour)
+            continue
         # Override: thinner lines; 4320 hourly samples share a ~40 mm panel
         # and the default 1.5 pt merges neighbouring spikes into a block.
-        ds[v].plot(ax=axes[k, j], linewidth=line_lw)
-    axes[0, j].set_title(
-        f"{CASE_LABELS[case]}\n{REGIME_LABELS[r]}\n#{int(sc[r].trajectory.values[i])}"
+        # Override: the case colour, to match the map.
+        panel[v].plot(ax=axes[k, j], linewidth=line_lw, color=case.colour)
+    tau = panel.tau.where(np.isfinite(panel.tau), drop=True)
+    print(
+        f"{case.label}: {tau.size} h with finite τ, range "
+        f"{float(tau.min()) if tau.size else np.nan:.2f}–{float(tau.max()) if tau.size else np.nan:.2f} h, "
+        f"{int((tau > tau_axis_max_h).sum())} h above the axis"
     )
-    # Thresholds in C1, the data in C0 (default cycle).
-    axes[0, j].axhline(band_m / 1000, color="C1")
-    axes[1, j].axhline(w_c, color="C1")
+    # Override: titles at the body font size ("medium", not the default
+    # "large") and wrapped labels, so four columns' titles do not collide.
+    axes[0, j].set_title(
+        f"{textwrap.fill(case.label, 20)}\n{REGIME_LABELS[case.regime]}\n"
+        f"{case.date[:4]}-{case.date[4:6]}-{case.date[6:8]}, #{case.trajectory}",
+        fontsize="medium",
+    )
+    # Override: thresholds in mid-grey; every cycle colour names a case.
+    axes[0, j].axhline(band_m / 1000, color="0.5")
+    axes[1, j].axhline(w_c, color="0.5")
+    # Override: thin (0.5 pt) guides at the map's W tint-class edges.
+    for w in (w_hi, w_lo):
+        axes[4, j].axhline(w, color="0.5", linewidth=0.5)
 for k in range(1, 5):
     for ax in axes[k]:
         ax.set_title("")
 for ax in axes.flat:
     ax.label_outer()
+axes[3, 0].set_yscale("log")
+axes[3, 0].set_ylim(tau_axis_min_h, tau_axis_max_h)
 axes[-1, 0].set_xlim(0, max_age_days)
 axes[-1, 0].set_xticks(np.arange(0, max_age_days + 1, 60))
 fig.suptitle(
-    f"release {date[:4]}-{date[4:6]}-{date[6:8]}, member {member}\n"
-    f"orange: band {band_m:g} m (distance), $w_c$ = {w_c:g} m s⁻¹ ($w_\\mathrm{{on}}$)"
+    f"member {member}\n"
+    f"grey: band {band_m:g} m (distance), $w_c$ = {w_c:g} m s⁻¹ ($w_\\mathrm{{on}}$),\n"
+    f"map tint-class edges W = {w_hi:g}, {w_lo:g} (W)"
 )
 
-fig_path = figure_dir / f"BeachingTimeSeries_{regime_surface}_{regime_contrast}_{date[:8]}.png"
+fig_path = figure_dir / f"BeachingTimeSeries_{member}.png"
 fig.savefig(fig_path, dpi=FIGURE_DPI)
 print(f"wrote {fig_path}")
+```
+
+# Tracks
+
+`lon`/`lat` of each picked drifter from its `010` trajectory zarr, over the
+same window.
+
+```python
+tracks = {}
+for j, case in picked.iterrows():
+    zarr = next(
+        (output_root / "Trajectories" / case.regime / case.date[:4]).glob(f"*_{case.date}T*.zarr")
+    )
+    tr = xr.open_zarr(zarr)[["lon", "lat"]].sel(trajectory=case.trajectory).isel(obs=slice(0, max_age_h))
+    tracks[j] = np.stack([tr.lon.values, tr.lat.values], axis=-1)
+xy = np.concatenate([t[np.isfinite(t).all(axis=1)] for t in tracks.values()])
+lon_min, lat_min = xy.min(axis=0) - map_margin_deg
+lon_max, lat_max = xy.max(axis=0) + map_margin_deg
+print(f"map extent: {lon_min:.2f}–{lon_max:.2f} °E, {lat_min:.2f}–{lat_max:.2f} °N")
+```
+
+# Map backdrop
+
+The model coastline (fine grid first, coarse outside it; 026's "Map
+backdrop") and 006's subbasin borders, clipped to the extent; the BSH
+coastline's shore-class points (the table 024d's `ff` comes from), seam
+points and unclassified ones dropped, in three flat-fraction classes.
+
+```python
+h0_fine = xr.open_dataset(data_root / "bsh_hbmnoku_static/static_file_fine/H0_file_fine.nc").H0
+wet = gpd.read_file(data_root / "bsh_hbmnoku_static/coastline.geojson")
+dlon = abs(float(h0_fine.lon.diff("lon").mean()))
+dlat = abs(float(h0_fine.lat.diff("lat").mean()))
+fine_bbox = box(
+    float(h0_fine.lon.min()) - 0.5 * dlon,
+    float(h0_fine.lat.min()) - 0.5 * dlat,
+    float(h0_fine.lon.max()) + 0.5 * dlon,
+    float(h0_fine.lat.max()) + 0.5 * dlat,
+)
+wet_fine_first = unary_union([
+    unary_union(wet.loc[wet["grid"] == "fine", "geometry"].tolist()),
+    unary_union(wet.loc[wet["grid"] == "coarse", "geometry"].tolist()).difference(fine_bbox),
+])
+extent_box = box(lon_min, lat_min, lon_max, lat_max)
+coast = (
+    gpd.GeoSeries([wet_fine_first], crs="EPSG:4326").boundary
+    .difference(fine_bbox.exterior.buffer(1e-3))
+    .clip(extent_box)
+)
+basin_borders = gpd.read_file(
+    output_root / "SubbasinBorders" / "subbasin_borders.geojson"
+).geometry.clip(extent_box)
+
+shore = pd.read_parquet(data_root / "shoreclass_bsh_coastline/bsh_coastline_k2_flatfraction.parquet")
+shore = shore[~shore["on_seam"] & shore["flat_fraction"].notna()]
+shore_lon, shore_lat = Transformer.from_crs(3035, 4326, always_xy=True).transform(
+    shore["x_3035"].to_numpy(), shore["y_3035"].to_numpy()
+)
+ff = shore["flat_fraction"].to_numpy()
+SHORE_CLASSES = [  # label, colour, mask
+    ("flat shore (ff ≥ 0.5)", "C9", ff >= 0.5),
+    ("mixed shore (0.1 ≤ ff < 0.5)", "C8", (ff >= 0.1) & (ff < 0.5)),
+    ("steep / wall shore (ff < 0.1)", "C5", ff < 0.1),
+]
+for label, _, m in SHORE_CLASSES:
+    print(f"{label}: {m.sum():,} coastline points")
+```
+
+# Map figure
+
+Line tint encodes `W(t)` in three classes: the case colour blended towards
+white, `f·colour + (1 − f)·white`, with `f` = 1 (`W ≥ w_hi`), 0.55
+(`w_lo ≤ W < w_hi`) and 0.25 (`W < w_lo`), so a drifter that has beached
+pales but stays traceable, and the classes read off the legend. The inset
+repeats the map at `zoom_*` over Norway / the Skagerrak at the left.
+
+```python
+# Share of the case colour per W class (W >= w_hi, w_lo <= W < w_hi, W < w_lo).
+TINT = [1.0, 0.55, 0.25]
+
+
+def draw_map(ax, shore_s, legend):
+    """Borders, coastline, shore-class points and the picked tracks on `ax`."""
+    # Override: mid-grey borders under the black coastline (026 rationale)
+    basin_borders.plot(ax=ax, color="0.5", linewidth=basin_border_lw, zorder=basin_border_zorder)
+    coast.plot(ax=ax, color="black", linewidth=0.5, zorder=2.5)
+    for label, colour, m in SHORE_CLASSES:
+        # Override: tiny unedged dots (s=shore_s) so the classes colour the
+        # coastline rather than bury it; default-cycle colours by index.
+        ax.scatter(shore_lon[m], shore_lat[m], s=shore_s, color=colour, linewidths=0,
+                   zorder=2.6, label=label if legend else None)
+    for j, case in picked.iterrows():
+        t, W = tracks[j], rows[j][2]
+        seg = np.stack([t[:-1], t[1:]], axis=1)
+        ok = np.isfinite(seg).all(axis=(1, 2))
+        f = np.select([W[1:] >= w_hi, W[1:] >= w_lo], TINT[:2], TINT[2])[:, None]
+        # Clip: float rounding can push the blend a hair above 1.
+        rgb = np.clip(f * np.array(to_rgb(case.colour)) + (1 - f) * np.ones(3), 0.0, 1.0)
+        # Override: the per-segment blend towards white encodes W; line_lw as
+        # the time series; zorder by mean tint, so a pale track never
+        # covers a saturated one.
+        ax.add_collection(LineCollection(
+            seg[ok], colors=rgb[ok], linewidths=line_lw, zorder=3 + f[ok, 0].mean(),
+        ))
+        # Override: a small release dot with a thin black edge, so it reads
+        # on its own track.
+        ax.plot(*t[0], marker="o", color=case.colour, markersize=2.5,
+                markeredgecolor="black", markeredgewidth=0.3, zorder=5)
+        if legend:
+            ax.plot([], [], color=case.colour, label=(
+                f"{case.label} ({case.date[:4]}-{case.date[4:6]}-{case.date[6:8]}), "
+                f"W({max_age_days} d) = {W[-1]:.2f}"
+            ))
+
+
+clat = np.cos(np.radians(0.5 * (lat_min + lat_max)))
+aspect = (lon_max - lon_min) * clat / (lat_max - lat_min)
+fig, ax = plt.subplots(layout="constrained")
+fig.set_size_inches(FIGURE_WIDTH_IN, FIGURE_WIDTH_IN / aspect)
+draw_map(ax, shore_s=0.15, legend=True)
+# Legend-only entries: the release dot and the three W classes, in grey so
+# they read for every case (override: grey, not a case colour).
+ax.plot([], [], linestyle="none", marker="o", color="0.6", markersize=2.5,
+        markeredgecolor="black", markeredgewidth=0.3, label="release")
+for f, label in zip(TINT, [f"W ≥ {w_hi:g}", f"{w_lo:g} ≤ W < {w_hi:g}", f"W < {w_lo:g}"]):
+    ax.plot([], [], color=f * np.array(to_rgb("0.2")) + (1 - f), label=label)
+ax.set_xlim(lon_min, lon_max)
+ax.set_ylim(lat_min, lat_max)
+ax.set_aspect(1 / clat)
+# Override: legend font 6 pt; eleven entries over the map's emptiest corner.
+legend = ax.legend(loc="upper left", fontsize=6)
+for h in legend.legend_handles:
+    if hasattr(h, "set_sizes"):
+        h.set_sizes([12])  # Override: shore dots readable in the legend.
+# Override: title font 8 pt, one line at the page width.
+ax.set_title(
+    f"line tint = surviving weight W(t) class, member {member}",
+    fontsize=8,
+)
+
+# Inset over Norway / the Skagerrak at the left, below the legend (axes fraction).
+axz = ax.inset_axes([0.03, 0.47, 0.25, 0.30])
+# Override: larger shore dots in the inset (≈ 10× zoom).
+draw_map(axz, shore_s=3, legend=False)
+axz.set_xlim(zoom_lon_min, zoom_lon_max)
+axz.set_ylim(zoom_lat_min, zoom_lat_max)
+axz.set_aspect(1 / np.cos(np.radians(0.5 * (zoom_lat_min + zoom_lat_max))))
+axz.tick_params(labelsize=5)  # Override: the 40 mm inset holds no larger ticks.
+ax.indicate_inset_zoom(axz, edgecolor="0.3")  # Override: grey, under the tracks' weight.
+
+# Shrink the figure height until the map fills its cell width (026).
+for _ in range(5):
+    fig.draw_without_rendering()
+    w_in, h_in = fig.get_size_inches()
+    cell, drawn = ax.get_position(original=True), ax.get_position()
+    corr = cell.width * drawn.height / drawn.width * h_in - cell.height * h_in
+    if abs(corr) < 0.5 / FIGURE_DPI:
+        break
+    fig.set_size_inches(w_in, h_in + corr)
+
+fig_path = figure_dir / f"BeachingTracksMap_{member}.png"
+fig.savefig(fig_path, dpi=FIGURE_DPI)
+w_px, h_px = fig.get_size_inches() * FIGURE_DPI
+print(f"wrote {fig_path} ({w_px:.0f}x{h_px:.0f} px, {fig.get_size_inches()[1] * 25.4:.1f} mm tall)")
 print(f"runtime {time.time() - t_start:.0f} s")
 ```
