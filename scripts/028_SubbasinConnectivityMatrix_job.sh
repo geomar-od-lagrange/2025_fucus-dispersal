@@ -11,7 +11,7 @@ set -euo pipefail
 # Lightweight: reads parquet only (the 024c connectivity store, or the 024g
 # survconn store when a member is given), no Dask cluster. Pools every
 # available release_year for the regime, restricts to one release season, and
-# emits the raw / emission-fraction / interannual-range matrices as print-ready
+# emits the raw / row-normalised (share) / interannual-range matrices as print-ready
 # PNGs under Figures/028 plus CSVs under Exports/028.
 #
 # Usage: sbatch scripts/028_SubbasinConnectivityMatrix_job.sh \

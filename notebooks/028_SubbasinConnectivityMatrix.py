@@ -37,12 +37,12 @@
 # 1. **Raw matrix**, half-decade log classes, pooled over the whole reduction
 #    window `age < max_age_days` — the magnitude picture. Rows differ by
 #    orders of magnitude.
-# 2. **Emission fraction** `x / x.sum(axis=1)` — the fraction of an origin's
-#    particle-time that sits in each target, one figure per age horizon
+# 2. **Row-normalised connectivity** `x / x.sum(axis=1)` — the share of an
+#    origin's particle-time spent in each target, one figure per age horizon
 #    `T` (cumulative, half-open `age < T` days, the same convention as 026's
 #    horizons). Rows sum to 1, so origins are comparable. Fixed classes at
 #    1–2–5 per decade over 10⁻⁵–1.
-# 3. **Interannual range** — the emission fraction recomputed per release
+# 3. **Interannual range** — the row-normalised connectivity recomputed per release
 #    year; mean / min / max per (origin, target, horizon).
 #
 # In a survival-weighted run views 2 and 3 carry one extra target column,
@@ -447,7 +447,7 @@ def matrix(df, horizon, column):
     )
 
 
-def emission_fraction(m):
+def row_normalise(m):
     """Row-normalise: each origin's share of particle-time per target."""
     return m.div(m.sum(axis=1).replace(0.0, np.nan), axis=0)
 
@@ -465,8 +465,8 @@ def stranded(dep, horizon):
     )
 
 
-def emission_matrix(horizon, year=None):
-    """Emission fraction at `horizon`, pooled or for one release year.
+def share_matrix(horizon, year=None):
+    """Row-normalised connectivity at `horizon`, pooled or for one release year.
 
     A survival-weighted run appends the stranded column before normalising,
     so each row's denominator is the origin's unweighted particle-time.
@@ -476,7 +476,7 @@ def emission_matrix(horizon, year=None):
     if member:
         dep = deposits if year is None else deposits[deposits["release_year"] == year]
         m[STRANDED] = stranded(dep, horizon)
-    return emission_fraction(m)
+    return row_normalise(m)
 
 
 def code(c):
@@ -582,7 +582,7 @@ def save(fig, name):
 # cosmetic: the within-subbasin diagonal dominates by orders of magnitude, so a
 # linear scale washes out every cross-subbasin entry. One discrete class per
 # half decade over up to ten decades below the peak: this is the magnitude
-# picture, unbounded and ~10 decades wide, where the emission views' 1–2–5
+# picture, unbounded and ~10 decades wide, where the row-normalised views' 1–2–5
 # classes would run to ~30 colours. Zeros are masked to NaN so empty
 # cells render blank rather than as the bottom of the colour scale.
 
@@ -626,7 +626,7 @@ fig.suptitle(f"{title_context}\nage < {max_age_days} d")
 save(fig, f"SubbasinConnectivity_raw_{regime}_{season}_{member_tag}_T{max_age_days}d.png")
 
 # %% [markdown]
-# # View 2 — emission fraction per age horizon
+# # View 2 — row-normalised connectivity per age horizon
 #
 # `x / x.sum(axis=1)`: the share of an origin's cumulative particle-time
 # (ages `< T` days) that sits in each target. Rows sum to 1, so origins with
@@ -641,10 +641,10 @@ save(fig, f"SubbasinConnectivity_raw_{regime}_{season}_{member_tag}_T{max_age_da
 # continuous gradient blurs neighbouring shares into one hue.
 
 # %%
-emission = {h: emission_matrix(h) for h in time_horizons_days}
-targets = emission[time_horizons_days[0]].columns.tolist()
+share = {h: share_matrix(h) for h in time_horizons_days}
+targets = share[time_horizons_days[0]].columns.tolist()
 
-# One fixed scale for every emission figure (horizons, regimes, members): a
+# One fixed scale for every row-normalised figure (horizons, regimes, members): a
 # fraction is bounded by 1, and five decades below it the shares stop
 # mattering. The non-zero cells sit mostly in 1e-5–1 (medians 1e-3–3e-2);
 # below it runs a sparse tail, to ~1e-8 unweighted and ~1e-17 survival-
@@ -653,36 +653,36 @@ targets = emission[time_horizons_days[0]].columns.tolist()
 # Classes at 1–2–5 per decade, 15 of them over 1e-5–1: a class is a readable
 # value range on the colorbar. Shares under 1e-5 take the `extend="min"`
 # colour.
-EMISSION_DECADES = 5
-EMISSION_BOUNDS = [
-    m * 10.0**e for e in range(-EMISSION_DECADES, 0) for m in (1, 2, 5)
+SHARE_DECADES = 5
+SHARE_BOUNDS = [
+    m * 10.0**e for e in range(-SHARE_DECADES, 0) for m in (1, 2, 5)
 ] + [1.0]
-norm = BoundaryNorm(EMISSION_BOUNDS, ncolors=MATRIX_CMAP.N, extend="min")
+norm = BoundaryNorm(SHARE_BOUNDS, ncolors=MATRIX_CMAP.N, extend="min")
 # Every edge labelled, log-axis style: the decades as powers of ten, the 2 and
 # 5 edges by their mantissa ("%g" decimals collide at the low end).
-emission_labels = [
+share_labels = [
     f"$10^{{{e}}}$" if m == 1 else f"{m}"
-    for e in range(-EMISSION_DECADES, 0) for m in (1, 2, 5)
+    for e in range(-SHARE_DECADES, 0) for m in (1, 2, 5)
 ] + ["1"]
-stacked = np.concatenate([e.to_numpy().ravel() for e in emission.values()])
-print(f"emission classes: edges {EMISSION_BOUNDS}; peak {np.nanmax(stacked):.3g}, "
-      f"{(stacked[stacked > 0] < EMISSION_BOUNDS[0]).mean():.1%} of the non-zero "
+stacked = np.concatenate([e.to_numpy().ravel() for e in share.values()])
+print(f"share classes: edges {SHARE_BOUNDS}; peak {np.nanmax(stacked):.3g}, "
+      f"{(stacked[stacked > 0] < SHARE_BOUNDS[0]).mean():.1%} of the non-zero "
       f"cells under the floor")
 
 # One figure per horizon rather than a panel grid: 17 codes per axis need
 # cells of a few mm, which a four-panel grid on a 180 mm page cannot give.
 for h in time_horizons_days:
-    values = emission[h].to_numpy()
+    values = share[h].to_numpy()
     fig, ax = matrix_figure(targets)
     im = draw(ax, np.where(values > 0, values, np.nan), targets, norm=norm)
-    colorbar(fig, ax, im, "emission fraction", EMISSION_BOUNDS, emission_labels)
+    colorbar(fig, ax, im, "share of particle-time", SHARE_BOUNDS, share_labels)
     fig.suptitle(f"{title_context}\nage < {h} d")
-    save(fig, f"SubbasinConnectivity_emission_{regime}_{season}_{member_tag}_T{h}d.png")
+    save(fig, f"SubbasinConnectivity_share_{regime}_{season}_{member_tag}_T{h}d.png")
 
 # %% [markdown]
-# # View 3 — interannual range of the emission fraction
+# # View 3 — interannual range of the row-normalised connectivity
 #
-# The emission fraction recomputed per release year, reduced to mean / min /
+# The row-normalised connectivity recomputed per release year, reduced to mean / min /
 # max per (origin, target, horizon), one figure per horizon. Cells are
 # annotated with the mean and the min–max range only when the matrix is small
 # enough for the text to fit (≲ 12×12); the HELCOM level-2 axis is larger than
@@ -692,7 +692,7 @@ for h in time_horizons_days:
 ANNOTATE_MAX_N = 12
 
 per_year = {
-    (h, y): emission_matrix(h, year=y) for h in time_horizons_days for y in years
+    (h, y): share_matrix(h, year=y) for h in time_horizons_days for y in years
 }
 
 # An origin that releases in no year at all has an all-NaN row in every
@@ -704,16 +704,16 @@ per_year = {
 spread = {}
 for h in time_horizons_days:
     cube = np.stack([per_year[(h, y)].to_numpy() for y in years])
-    emitting = np.isfinite(cube).any(axis=(0, 2))
+    releasing = np.isfinite(cube).any(axis=(0, 2))
     reduced = {}
     for name, reduce_ in (("mean", np.nanmean), ("min", np.nanmin), ("max", np.nanmax)):
         full = np.full(cube.shape[1:], np.nan)
-        full[emitting] = reduce_(cube[:, emitting, :], axis=0)
+        full[releasing] = reduce_(cube[:, releasing, :], axis=0)
         reduced[name] = full
-    reduced["emitting"] = emitting
+    reduced["releasing"] = releasing
     spread[h] = reduced
-    if not emitting.all():
-        print(f"age < {h} d: {(~emitting).sum()} origin(s) with no release in "
+    if not releasing.all():
+        print(f"age < {h} d: {(~releasing).sum()} origin(s) with no release in "
               f"any year, dropped from the interannual export")
 
 for h in time_horizons_days:
@@ -730,8 +730,8 @@ for h in time_horizons_days:
                         f"{spread[h]['max'][i, j]:.1g}",
                         ha="center", va="center",
                     )
-    colorbar(fig, ax, im, "emission fraction (mean over years)", EMISSION_BOUNDS,
-             emission_labels)
+    colorbar(fig, ax, im, "share of particle-time (mean over years)", SHARE_BOUNDS,
+             share_labels)
     fig.suptitle(f"{title_context}\n"
                  f"age < {h} d, {len(years)}-year mean")
     save(fig, f"SubbasinConnectivity_interannual_{regime}_{season}_{member_tag}_T{h}d.png")
@@ -742,7 +742,7 @@ for h in time_horizons_days:
 # Long-form (origin, target, value) rather than wide matrices: the recipients
 # join them against their own tables, and the by-year file needs a mean/min/max
 # triple per cell that a wide layout cannot hold. In a survival-weighted run
-# the two emission-fraction files carry `target_subbasin == "stranded"` rows
+# the two share files carry `target_subbasin == "stranded"` rows
 # alongside the subbasin targets; the `n_obs` file has none (it is the
 # unweighted residence).
 
@@ -766,18 +766,18 @@ for h in time_horizons_days:
         export_dir / f"{stem}_n_obs.csv", index=False
     )
 
-    long_form(emission[h].to_numpy(), targets, "emission_fraction").to_csv(
-        export_dir / f"{stem}_emission_fraction.csv", index=False
+    long_form(share[h].to_numpy(), targets, "share").to_csv(
+        export_dir / f"{stem}_share.csv", index=False
     )
 
-    by_year = long_form(spread[h]["mean"], targets, "emission_fraction_mean")
-    by_year["emission_fraction_min"] = spread[h]["min"].ravel()
-    by_year["emission_fraction_max"] = spread[h]["max"].ravel()
+    by_year = long_form(spread[h]["mean"], targets, "share_mean")
+    by_year["share_min"] = spread[h]["min"].ravel()
+    by_year["share_max"] = spread[h]["max"].ravel()
     by_year["n_years"] = len(years)
-    by_year = by_year[np.repeat(spread[h]["emitting"], len(targets))]
-    by_year.to_csv(export_dir / f"{stem}_emission_fraction_by_year.csv", index=False)
+    by_year = by_year[np.repeat(spread[h]["releasing"], len(targets))]
+    by_year.to_csv(export_dir / f"{stem}_share_by_year.csv", index=False)
 
-    print(f"  wrote {stem}_{{n_obs,emission_fraction,emission_fraction_by_year}}.csv")
+    print(f"  wrote {stem}_{{n_obs,share,share_by_year}}.csv")
 
 # %% [markdown]
 # # Validation / summary
@@ -792,11 +792,11 @@ print(f"matrix: {len(named_ids)}×{len(named_ids)} named subbasins; "
 
 for h in time_horizons_days:
     m = matrix(conn, h, value_col)
-    e = emission[h]
+    e = share[h]
     # Origins that never release (present on the target axis only) have an
     # all-NaN row; every row that carries residence must normalise to 1.
-    emitting = m.sum(axis=1) > 0
-    rows = e[emitting].sum(axis=1)
+    releasing = m.sum(axis=1) > 0
+    rows = e[releasing].sum(axis=1)
     assert np.allclose(rows.to_numpy(), 1.0), rows
     diag = np.diag(e[named_ids].to_numpy())
     print(
@@ -828,8 +828,8 @@ if member:
         closure = (
             per_origin["w_obs"] + stranded(deposits, h).reindex(per_origin.index)
         ) / per_origin["n_obs"] - 1
-        share = emission[h][STRANDED].dropna()
+        stranded_share = share[h][STRANDED].dropna()
         print(f"  age < {h:>4} d: closure {closure.min():+.4f} … {closure.max():+.4f}; "
-              f"stranded share {share.min():.3f} … {share.max():.3f} "
-              f"(min {subbasin_id_to_name[share.idxmin()]}, "
-              f"max {subbasin_id_to_name[share.idxmax()]})")
+              f"stranded share {stranded_share.min():.3f} … {stranded_share.max():.3f} "
+              f"(min {subbasin_id_to_name[stranded_share.idxmin()]}, "
+              f"max {subbasin_id_to_name[stranded_share.idxmax()]})")

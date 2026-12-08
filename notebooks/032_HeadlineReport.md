@@ -103,7 +103,7 @@ area_quantile = 0.9
 # Horizons (d) table F reports, the 026 map horizons; the CSV's other rows
 # (026 exports every age-bin edge) are 035's time series.
 area_horizons_csv = "30,60,90,180"
-# Number of largest emitters per season in table C's top-target comparison.
+# Number of largest origins (by released particle-time) per season in table C's top-target comparison.
 n_top_origins = 4
 # Release season the map figures are shown for.
 figure_season = "SON"
@@ -557,7 +557,7 @@ Two reductions of the same comparison. `Σw_obs / Σn_obs` comes from the
 `024g` partitions, where both weights sit on the same rows over the same
 population (real drifters only) — `Exports/028` carries one value column
 per file, so the ratio cannot be formed there. The top-target comparison
-reads `028`'s emission-fraction CSVs, so the table and the connectivity
+reads `028`'s row-normalised connectivity (share) CSVs, so the table and the connectivity
 figures show the same numbers.
 
 ```python
@@ -622,10 +622,10 @@ for regime in (r for r in beaching_regimes if not survconn.empty):
 ```
 
 ```python
-def top_targets(emission, origin, n=3):
+def top_targets(shares, origin, n=3):
     """The `n` largest targets of one origin, as 'name pct' strings."""
-    sub = emission[emission.origin_subbasin == origin].nlargest(n, "emission_fraction")
-    return [f"{t.target_subbasin} {100 * t.emission_fraction:.1f}" for t in sub.itertuples()]
+    sub = shares[shares.origin_subbasin == origin].nlargest(n, "share")
+    return [f"{t.target_subbasin} {100 * t.share:.1f}" for t in sub.itertuples()]
 
 
 table_c_top_md = {}
@@ -637,8 +637,8 @@ for regime in beaching_regimes:
         stem = f"connectivity_{regime}_{season}"
         paths = {
             "n_obs": export_dir / f"{stem}_unweighted_T{top_horizon_days}d_n_obs.csv",
-            "unweighted": export_dir / f"{stem}_unweighted_T{top_horizon_days}d_emission_fraction.csv",
-            "weighted": export_dir / f"{stem}_{member}_T{top_horizon_days}d_emission_fraction.csv",
+            "unweighted": export_dir / f"{stem}_unweighted_T{top_horizon_days}d_share.csv",
+            "weighted": export_dir / f"{stem}_{member}_T{top_horizon_days}d_share.csv",
         }
         sources = {
             "n_obs": [("connectivity", regime, None)],
@@ -1067,14 +1067,14 @@ figure_specs = [
         "median displacement across every member with interannual bars; the visual form of table B.",
     ),
     dict(
-        notebook="028", stem="SubbasinConnectivity_emission_{regime}_{season}_unweighted_T{horizon}d",
+        notebook="028", stem="SubbasinConnectivity_share_{regime}_{season}_unweighted_T{horizon}d",
         name="connectivity_{season}_T{horizon}d_unweighted",
         sources=[("connectivity", primary_regime, None)],
-        note=f"Subbasin emission fraction at ages < {top_horizon_days} d, unweighted residence. "
+        note=f"Subbasin connectivity matrix, row-normalised (share of the origin's particle-time in each target), at ages < {top_horizon_days} d, unweighted residence. "
         "Diagonal = self-retention.",
     ),
     dict(
-        notebook="028", stem="SubbasinConnectivity_emission_{regime}_{season}_{member}_T{horizon}d",
+        notebook="028", stem="SubbasinConnectivity_share_{regime}_{season}_{member}_T{horizon}d",
         name="connectivity_{season}_T{horizon}d_survival_weighted",
         sources=[("survconn", primary_regime, member)],
         note="The same matrix survival-weighted (table C's top-target columns are the same numbers).",
@@ -1279,9 +1279,9 @@ for regime, table in table_c_ratio_md.items():
     if per_horizon:
         sections += ["Surviving share of the unweighted particle-time \u2014 " + "; ".join(per_horizon) + ".", ""]
 sections += [
-    f"Top-{n_top_origins} emitters per season at the {top_horizon_days} d horizon, from "
+    f"Top-{n_top_origins} origins per season at the {top_horizon_days} d horizon, from "
     f"`Exports/028/connectivity_<regime>_<season>_{{unweighted, {member}}}_T{top_horizon_days}d_"
-    "emission_fraction.csv`; origins ranked by the matching `_n_obs.csv`. Target shares in percent; "
+    "share.csv`; origins ranked by the matching `_n_obs.csv`. Target shares in percent; "
     "survival-weighted shares are fractions of the origin's unweighted particle-time "
     "(the stranded remainder is excluded, so they do not sum to 100).",
     "",
