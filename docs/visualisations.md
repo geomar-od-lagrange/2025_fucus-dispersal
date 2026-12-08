@@ -374,27 +374,19 @@ raster + vector work fail AGENTS.md's idiom test for 11 copies.
 
 **Origin ring.** Every panel that maps one origin subbasin (025's
 per-origin grid, 026a's per-origin grids and overviews, 026b) outlines that
-origin, so the eye finds the source. 006 writes
-`output_root/SubbasinBorders/subbasin_regions.geojson`: per HELCOM subbasin
-(`subbasin`, `subbasin_id`), the exterior lines of its model water.
-
-| step | what | why |
-|---|---|---|
-| 1 | cut model water (the fine-first union) along the borders above plus Kattegat's open edge | the region ends on the same borders and coast every map draws |
-| 2 | open edge: Kattegat's HELCOM boundary (simplified 0.002°) in model water, minus 0.1° around other subbasins and the model coast, parts ≥ 0.2°, grown back to the coast | the Skagerrak side borders no subbasin, so no 006 pair closes it; asked of every subbasin it also picks up HELCOM coast inside coarse archipelago water |
-| 3 | each piece to the HELCOM subbasin overlapping ≥ 50 % of it | Skagerrak and the North Sea fall out |
-| 4 | union per subbasin, polygons < 0.01 deg² dropped, exterior only | no island coasts traced (Bornholm, Gotland), no specks |
-
-Opt-in in 026a, `origin_ring_source = "hexes"` (default `"regions"`, the 006
-outline above): the ring is the exterior of the union of the key hexes 024a
-assigns to the subbasin (`helcom_subbasin`, the assignment that defines a
-release's origin) that an occupancy map can colour (water fraction ≥
-`dilution_min_water_fraction`), grown by `origin_ring_buffer_hex_radii` (default
-0.25) in EPSG:3035. It follows the hex edges the map draws, so coastal hexes no
-longer poke out of the ring. Considered: all assigned hexes (the land and sliver
-hexes stay white, so the ring floats a hex off the coloured edge); buffer 0 (the
+origin, so the eye finds the source. Each notebook builds the ring from the
+024a key (`hex_origin_rings`, a notebook-local copy in 025/026a/026b): the
+exterior of the union of the key hexes 024a assigns to the subbasin
+(`helcom_subbasin`, the assignment that defines a release's origin) that an
+occupancy map can colour (water fraction ≥ `dilution_min_water_fraction`),
+grown by `origin_ring_buffer_hex_radii` (default 0.25) in EPSG:3035, exterior
+only (no ring round unassigned island hexes). It follows the hex edges the map
+draws, so coastal hexes do not poke out of the ring (authors, 2026-12-08).
+Considered: the subbasin's model-water outline cut along the 006 borders
+(coastal hexes poke out of it, and the drawn partition differs from the
+key's assignment on 7 hexes); all assigned hexes (the land and sliver hexes
+stay white, so the ring floats a hex off the coloured edge); buffer 0 (the
 ring covers the edge hexes' rim); 0.5 (a white gap, the ring reads detached).
-A draft for the authors, not yet in 025/026b.
 
 Override, constants `origin_ring_lw` = 0.6 pt and `origin_ring_zorder` =
 3.7 beside `basin_border_lw` in each consumer: `color="magenta"` over the

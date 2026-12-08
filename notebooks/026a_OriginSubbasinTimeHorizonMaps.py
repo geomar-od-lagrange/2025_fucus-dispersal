@@ -146,14 +146,11 @@ extent_lon_max = 30.7
 extent_lat_min = 53.0
 extent_lat_max = 66.0
 
-# Origin ring geometry (docs/visualisations.md "Origin ring"): "regions" is
-# 006's per-subbasin model-water outline; "hexes" the outline of the key hexes
-# 024a assigns to the subbasin (`helcom_subbasin`, the assignment that makes a
-# release's origin) and the occupancy maps colour (water fraction ≥
-# `dilution_min_water_fraction`), so the ring follows the hex edges the map draws.
-origin_ring_source = "regions"
-# "hexes" only: grow that outline outward by this many hex radii, so the ring
-# runs just outside the origin's edge hexes instead of over them; 0 traces the edges.
+# Origin ring (docs/visualisations.md "Origin ring"): the outline of the key
+# hexes 024a assigns to the subbasin (`helcom_subbasin`, the assignment that
+# makes a release's origin) and the occupancy maps colour, grown outward by
+# this many hex radii so the ring runs just outside the origin's edge hexes
+# instead of over them; 0 traces the edges.
 origin_ring_buffer_hex_radii = 0.25
 
 # %% [markdown]
@@ -181,7 +178,6 @@ print(f"release years in the analysis: {analysis_years[0]}–{analysis_years[-1]
 
 output_root = Path(output_root)
 borders_path = output_root / "SubbasinBorders" / "subbasin_borders.geojson"
-regions_path = output_root / "SubbasinBorders" / "subbasin_regions.geojson"
 data_root = Path(data_root)
 store_root = output_root / "HexAggregates"
 time_horizons_days = [int(x) for x in time_horizons_days_csv.split(",") if x]
@@ -225,10 +221,6 @@ basin_border_zorder = 3.5
 # turbo) over hexes, borders and coastline (docs/visualisations.md).
 origin_ring_lw = 0.6
 origin_ring_zorder = 3.7
-
-assert origin_ring_source in ("regions", "hexes"), (
-    f"origin_ring_source {origin_ring_source!r} not 'regions' or 'hexes'"
-)
 
 origin_subbasins_filter = [s.strip() for s in origin_subbasins_csv.split(",") if s.strip()]
 
@@ -545,10 +537,8 @@ COLUMN_LABEL = {
 # (docs/visualisations.md "Subbasin borders"); drawn over the hexes and
 # under the coastline.
 #
-# Origin rings, one per subbasin; each per-origin panel draws its origin's.
-# `origin_ring_source = "regions"`: `006`'s `subbasin_regions.geojson`, the
-# outline of each subbasin's model water. `"hexes"`: the key hexes of each
-# subbasin that an occupancy map can colour (water fraction ≥
+# Origin rings, one per subbasin; each per-origin panel draws its origin's:
+# the key hexes of each subbasin that an occupancy map can colour (water fraction ≥
 # `dilution_min_water_fraction`; the land and sliver hexes the assignment also
 # holds stay white, and a ring round them would float off the coloured edge),
 # dissolved, grown by `origin_ring_buffer_hex_radii` (in EPSG:3035, metres),
@@ -605,14 +595,11 @@ def hex_origin_rings(key_df, buffer_m):
     return exteriors.set_crs(3035).to_crs(4326).rename(subbasin_id_to_name).rename_axis("subbasin")
 
 
-if origin_ring_source == "regions":
-    origin_rings = gpd.read_file(regions_path).set_index("subbasin").geometry
-else:
-    origin_rings = hex_origin_rings(key, origin_ring_buffer_hex_radii * hex_radius)
-origin_rings = origin_rings.clip(
+origin_rings = hex_origin_rings(key, origin_ring_buffer_hex_radii * hex_radius).clip(
     box(domain_lon_min, domain_lat_min, domain_lon_max, domain_lat_max)
 )
-print(f"origin rings: {len(origin_rings)} subbasins ({origin_ring_source})")
+print(f"origin rings: {len(origin_rings)} subbasins "
+      f"(key hexes, +{origin_ring_buffer_hex_radii:g} hex radius)")
 
 # Width/height of the extent in visually equal degrees — 1° lon at the
 # extent's mid-latitude against 1° lat.

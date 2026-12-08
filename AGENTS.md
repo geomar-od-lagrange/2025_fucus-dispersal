@@ -111,10 +111,9 @@ filename.
 - `notebooks/00x_*.{md,py}` — inputs and preprocessing (start-location
   prep, Stokes download, 2D-field extraction, BSH coastline
   extraction, wall-velocity and land fields per nest × regime for 010
-  (`005`, after 003), the subbasin borders every map draws, continuous
-  and ending on the model coastline, and the per-subbasin model-water
-  outlines the per-origin maps ring the origin with (`006`,
-  docs/visualisations.md "Subbasin borders", "Origin ring")), with `scripts/00x_*_job.sh` SLURM wrappers.
+  (`005`, after 003), and the subbasin borders every map draws, continuous
+  and ending on the model coastline (`006`, docs/visualisations.md
+  "Subbasin borders")), with `scripts/00x_*_job.sh` SLURM wrappers.
 - `scripts/010_FucusDispersal_{surface_stokes,bottom,bottom_ub49}_job.sh` +
   `notebooks/010_FucusDispersal.py` — Parcels runs, papermill-swept
   across (year, doy, regime), RK4 with a wall velocity ε = 2 mm/s off

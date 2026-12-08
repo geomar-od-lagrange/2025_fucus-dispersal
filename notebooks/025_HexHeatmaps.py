@@ -62,7 +62,7 @@ import xarray as xr
 import matplotlib.pyplot as plt
 from matplotlib.colors import LogNorm, Normalize
 import shapely
-from shapely.geometry import box
+from shapely.geometry import MultiLineString, box
 
 # %% [markdown]
 # # Parameters
@@ -116,6 +116,13 @@ de_lat_max = 55.5
 # keep it.
 dilution_min_water_fraction = 0.1
 
+# Origin ring (docs/visualisations.md "Origin ring"): the outline of the key
+# hexes 024a assigns to the subbasin (`helcom_subbasin`, the assignment that
+# makes a release's origin) and the occupancy maps colour, grown outward by
+# this many hex radii so the ring runs just outside the origin's edge hexes
+# instead of over them; 0 traces the edges.
+origin_ring_buffer_hex_radii = 0.25
+
 # Most panels a facet grid may carry before it is split across figures —
 # at 180 mm page width more panels shrink each map below readable size.
 max_panels_per_figure = 12
@@ -146,7 +153,6 @@ print(f"release years in the analysis: {analysis_years[0]}–{analysis_years[-1]
 data_root = Path(data_root)
 output_root = Path(output_root)
 borders_path = output_root / "SubbasinBorders" / "subbasin_borders.geojson"
-regions_path = output_root / "SubbasinBorders" / "subbasin_regions.geojson"
 store_root = output_root / "HexAggregates"
 
 assert max_age_days % age_bin_days == 0, (
@@ -420,8 +426,13 @@ COLUMN_LABEL = {
 # (docs/visualisations.md "Subbasin borders"); drawn over the hexes and
 # under the coastline.
 #
-# Origin rings: `006`'s `subbasin_regions.geojson`, the outline of each
-# subbasin's model water; each per-origin panel draws its origin's ring.
+# Origin rings, one per subbasin; each per-origin panel draws its origin's:
+# the key hexes of each subbasin that an occupancy map can colour (water
+# fraction ≥ `dilution_min_water_fraction`; the land and sliver hexes the
+# assignment also holds stay white, and a ring round them would float off
+# the coloured edge), dissolved, grown by `origin_ring_buffer_hex_radii` (in
+# EPSG:3035, metres), exterior only — no ring around the unassigned island
+# hexes inside.
 
 # %%
 h0_fine = xr.open_dataset(
@@ -454,10 +465,28 @@ borders_baltic = basin_borders.clip(
     box(extent_lon_min, extent_lat_min, extent_lon_max, extent_lat_max)
 )
 borders_de = basin_borders.clip(box(de_lon_min, de_lat_min, de_lon_max, de_lat_max))
-rings_baltic = gpd.read_file(regions_path).set_index("subbasin").geometry.clip(
+
+
+def hex_origin_rings(key_df, buffer_m):
+    """Per subbasin name, the exterior of the union of its key hexes that
+    the occupancy maps colour (water fraction ≥ `dilution_min_water_fraction`),
+    grown by ``buffer_m`` metres, as EPSG:4326 lines."""
+    drawn = (key_df["water_area_m2"] > 0) & (
+        key_df["water_area_m2"] >= dilution_min_water_fraction * key_df["area_m2"]
+    )
+    named = key_df[(key_df["helcom_subbasin"] >= 0) & drawn].to_crs(3035)
+    regions = named.dissolve(by="helcom_subbasin").geometry.buffer(buffer_m)
+    exteriors = regions.map(
+        lambda g: MultiLineString([p.exterior for p in getattr(g, "geoms", [g])])
+    )
+    return exteriors.set_crs(3035).to_crs(4326).rename(subbasin_id_to_name).rename_axis("subbasin")
+
+
+rings_baltic = hex_origin_rings(key, origin_ring_buffer_hex_radii * hex_radius).clip(
     box(extent_lon_min, extent_lat_min, extent_lon_max, extent_lat_max)
 )
-print(f"origin rings: {len(rings_baltic)} subbasins (006)")
+print(f"origin rings: {len(rings_baltic)} subbasins "
+      f"(key hexes, +{origin_ring_buffer_hex_radii:g} hex radius)")
 
 baltic_extent = [extent_lon_min, extent_lon_max, extent_lat_min, extent_lat_max]
 de_extent = [de_lon_min, de_lon_max, de_lat_min, de_lat_max]

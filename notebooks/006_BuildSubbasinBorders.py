@@ -73,26 +73,13 @@ min_component_km2 = 25.0
 reach_m = 25_000.0
 # Douglas–Peucker tolerance, in pixels.
 simplify_pixels = 1.5
-# Origin regions: HELCOM polygons simplified this much (deg) for the piece
-# assignment and the open edge; the raw polygons carry 1.1 M coast vertices.
-helcom_simplify_deg = 0.002
-# Open edge (Kattegat's Skagerrak side): HELCOM boundary farther than this
-# (deg) from another subbasin and from the model coast. Bigger than the
-# HELCOM-vs-model coast mismatch, smaller than the open edge itself.
-open_edge_reach_deg = 0.1
-# Open-edge parts shorter than this (deg) are coast mismatch, not an edge.
-min_open_edge_deg = 0.2
-# Region polygons smaller than this (deg²) are dropped (specks).
-min_region_deg2 = 0.01
 
 # %%
 data_root = Path(data_root)
 output_root = Path(output_root)
 out_path = output_root / "SubbasinBorders" / "subbasin_borders.geojson"
-regions_path = output_root / "SubbasinBorders" / "subbasin_regions.geojson"
 out_path.parent.mkdir(parents=True, exist_ok=True)
 print(f"borders: {out_path}")
-print(f"regions: {regions_path}")
 
 # %% [markdown]
 # # Rasterised HELCOM polygons
@@ -248,92 +235,3 @@ print(borders[["subbasin_a", "subbasin_b"]].to_string())
 # %%
 borders.to_file(out_path, driver="GeoJSON")
 print(f"wrote {out_path}")
-
-# %% [markdown]
-# # Origin regions
-#
-# Per HELCOM subbasin, the outline of its model water: the ring the
-# per-origin maps (025, 026a, 026b) draw around the origin subbasin.
-#
-# 1. Cut model water along the borders above plus the **open edge** of the
-#    subbasins that meet a non-HELCOM sea (`OPEN_SEA_SUBBASINS`: Kattegat's
-#    Skagerrak side, where no subbasin pair has a border). The open edge is
-#    the HELCOM boundary in model water away from every other subbasin and
-#    from the model coast, grown back along the HELCOM boundary to the coast.
-# 2. Give each piece to the HELCOM subbasin it overlaps most, if that holds at
-#    least half its area; Skagerrak and the North Sea fall out.
-# 3. Union each subbasin's pieces, drop polygons under `min_region_deg2`,
-#    keep each polygon's exterior only (island coasts are not traced).
-
-# %%
-# Only subbasins that meet a non-HELCOM sea get an open edge: asked of every
-# subbasin, the same geometry also picks up HELCOM coastline lying far inside
-# coarse model water (Stockholm, Turku, Quark archipelagos).
-OPEN_SEA_SUBBASINS = ["Kattegat"]
-# Width (deg) of the cut along the lines; the region is grown back by 1.5x.
-CUT_DEG = 1e-5
-
-helcom = (
-    subbasins.to_crs(4326).set_index("level_2").geometry.simplify(helcom_simplify_deg)
-)
-coast_reach = water.boundary.buffer(open_edge_reach_deg)
-
-
-def open_edge(name):
-    """The subbasin's HELCOM boundary in model water that borders no other
-    subbasin, ending on the model coastline: parts farther than the reach
-    from the model coast count (HELCOM coastline in model water does not),
-    grown back along the HELCOM boundary until they meet the coast."""
-    others_reach = unary_union(helcom.drop(name).tolist()).buffer(open_edge_reach_deg)
-    in_water = helcom[name].boundary.intersection(water).difference(others_reach)
-    core = in_water.difference(coast_reach)
-    parts = [g for g in shapely.get_parts(core) if g.length >= min_open_edge_deg]
-    grown = in_water.intersection(unary_union(parts).buffer(1.5 * open_edge_reach_deg))
-    return unary_union([g for g in shapely.get_parts(grown) if g.length >= min_open_edge_deg])
-
-
-open_edges = {name: open_edge(name) for name in OPEN_SEA_SUBBASINS}
-for name, edge in open_edges.items():
-    print(f"open edge {name}: {edge.length:.2f} deg, bounds {np.round(edge.bounds, 2)}")
-    assert not edge.is_empty, f"no open edge found for {name}"
-
-# %%
-cut_lines = unary_union(list(borders.geometry) + list(open_edges.values()))
-pieces = shapely.get_parts(water.difference(cut_lines.buffer(CUT_DEG)))
-overlap = np.column_stack(
-    [shapely.area(shapely.intersection(pieces, hp)) for hp in helcom.to_numpy()]
-)
-owner = np.where(
-    overlap.max(axis=1) >= 0.5 * shapely.area(pieces),
-    helcom.index.to_numpy()[overlap.argmax(axis=1)],
-    None,
-)
-print(
-    f"model water cut into {len(pieces)} pieces; unassigned area "
-    f"{shapely.area(pieces[owner == None]).sum():.3f} of "  # noqa: E711
-    f"{shapely.area(pieces).sum():.3f} deg²"
-)
-
-# %%
-rows = []
-for name, helcom_id in zip(subbasins["level_2"], subbasins["HELCOM_ID"]):
-    region = unary_union(pieces[owner == name]).buffer(1.5 * CUT_DEG)
-    exteriors = [
-        p.exterior for p in shapely.get_parts(region) if p.area >= min_region_deg2
-    ]
-    rows.append({
-        "subbasin": name,
-        "subbasin_id": helcom_id,
-        "geometry": shapely.multilinestrings(exteriors),
-    })
-regions = gpd.GeoDataFrame(rows, crs="EPSG:4326")
-regions_summary = regions.assign(
-    parts=shapely.get_num_geometries(regions.geometry.to_numpy()),
-    length_deg=shapely.length(regions.geometry.to_numpy()),
-)
-print(regions_summary[["subbasin", "subbasin_id", "parts", "length_deg"]].to_string())
-assert (regions_summary["parts"] > 0).all(), "a subbasin got no region"
-
-# %%
-regions.to_file(regions_path, driver="GeoJSON")
-print(f"wrote {regions_path}")
