@@ -157,7 +157,7 @@ njobs=$(list_work | wc -l)
 # Provenance header: the sidecar zarrs carry git_sha + slurm_job_id as attrs,
 # and this pins what that job was, in the .out next to the OK/FAIL tally.
 echo "024d provenance: git $(git rev-parse HEAD)"
-if [ -n "$(git status --porcelain)" ]; then
+if [ -n "$(git status --porcelain --untracked-files=no)" ]; then
     echo "024d WARNING: dirty working tree, this run maps to no commit"
 fi
 echo "024d slurm: job ${SLURM_JOB_ID}, ntasks ${SLURM_NTASKS}, cpus-per-task"\

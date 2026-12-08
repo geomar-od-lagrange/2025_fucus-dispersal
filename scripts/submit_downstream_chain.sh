@@ -102,7 +102,7 @@ all_dep=$(paste -sd: <<< "${ids}")
 tag=${CHAIN_TAG:-fx$(md5sum <<< "${ids}" | cut -c1-8)}
 
 echo "downstream chain: git $(git rev-parse HEAD)"
-if [ -n "$(git status --porcelain)" ]; then
+if [ -n "$(git status --porcelain --untracked-files=no)" ]; then
     echo "WARNING: dirty working tree, this chain maps to no commit"
 fi
 echo "010 jobs: $(paste -sd, <<< "${ids}")"

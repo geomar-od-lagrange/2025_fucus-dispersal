@@ -329,7 +329,7 @@ njobs=$(list_work | wc -l)
 # Provenance header: the figures and exports carry no job id of their own, so
 # this .out is what pins a PNG to a commit and a dependency.
 echo "025-031 provenance: git $(git rev-parse HEAD)"
-if [ -n "$(git status --porcelain)" ]; then
+if [ -n "$(git status --porcelain --untracked-files=no)" ]; then
     echo "025-031 WARNING: dirty working tree, this run maps to no commit"
 fi
 echo "025-031 slurm: job ${SLURM_JOB_ID}, ntasks ${SLURM_NTASKS}, cpus-per-task"\
