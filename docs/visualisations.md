@@ -322,6 +322,7 @@ notebook (025–037): `color="0.5"`, `linewidth=basin_border_lw` = 1.1 pt,
 | 033 release rings | 3 |
 | subbasin borders | 3.5 |
 | coastline (0.5 pt black) | 3.6 |
+| origin ring (025/026a/026b per-origin panels) | 3.7 |
 | 033 codes and key | 4 |
 
 Over every data layer: under the hexes or the release rings a border
@@ -366,6 +367,32 @@ topology (closes the gaps, not the coast mismatch); extending open ends
 along their last direction (ambiguous among islands); 024a hex edges
 (hex-stepped at 6 km). Built once rather than per notebook: ~60 lines of
 raster + vector work fail AGENTS.md's idiom test for 11 copies.
+
+**Origin ring.** Every panel that maps one origin subbasin (025's
+per-origin grid, 026a's per-origin grids and overviews, 026b) outlines that
+origin, so the eye finds the source. 006 writes
+`output_root/SubbasinBorders/subbasin_regions.geojson`: per HELCOM subbasin
+(`subbasin`, `subbasin_id`), the exterior lines of its model water.
+
+| step | what | why |
+|---|---|---|
+| 1 | cut model water (the fine-first union) along the borders above plus Kattegat's open edge | the region ends on the same borders and coast every map draws |
+| 2 | open edge: Kattegat's HELCOM boundary (simplified 0.002°) in model water, minus 0.1° around other subbasins and the model coast, parts ≥ 0.2°, grown back to the coast | the Skagerrak side borders no subbasin, so no 006 pair closes it; asked of every subbasin it also picks up HELCOM coast inside coarse archipelago water |
+| 3 | each piece to the HELCOM subbasin overlapping ≥ 50 % of it | Skagerrak and the North Sea fall out |
+| 4 | union per subbasin, polygons < 0.01 deg² dropped, exterior only | no island coasts traced (Bornholm, Gotland), no specks |
+
+Override, constants `origin_ring_lw` = 0.6 pt and `origin_ring_zorder` =
+3.7 beside `basin_border_lw` in each consumer: `color="magenta"` over the
+hexes, the grey borders and the coastline. Magenta because turbo has no magenta or purple (and
+viridis, 025/026b's percentage view, only a dark blue-violet at its low end),
+so the ring separates from every occupancy class, the grey borders and the
+black coast; 0.6 pt keeps the coast readable underneath. Considered: a black
+2.5× stroke (plain or white-haloed) along the origin's 006 borders only —
+open on the coast side and dark against dark hexes; the closed magenta ring
+was the authors' pick (2026-12-08).
+Outputs on disk: only the six 026a `ALL` configurations behind the paper's
+overview figures carry the ring (2026-12-08); the other 025, 026a and 026b
+figures predate it until their next run.
 
 Facet grids split across figures past ~12 panels rather than shrinking the
 maps; 027/029/030/031/033 set `hex_seam_lw = 1.1 * 72 / FIGURE_DPI`, and 031's
