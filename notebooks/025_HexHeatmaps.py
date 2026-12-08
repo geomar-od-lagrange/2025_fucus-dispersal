@@ -118,9 +118,9 @@ dilution_min_water_fraction = 0.1
 
 # Origin ring (docs/visualisations.md "Origin ring"): the outline of the key
 # hexes 024a assigns to the subbasin (`helcom_subbasin`, the assignment that
-# makes a release's origin) and the occupancy maps colour, grown outward by
-# this many hex radii so the ring runs just outside the origin's edge hexes
-# instead of over them; 0 traces the edges.
+# makes a release's origin) and the mean particle density (dilution) maps
+# colour, grown outward by this many hex radii so the ring runs just outside
+# the origin's edge hexes instead of over them; 0 traces the edges.
 origin_ring_buffer_hex_radii = 0.25
 
 # Most panels a facet grid may carry before it is split across figures —
@@ -427,12 +427,12 @@ COLUMN_LABEL = {
 # under the coastline.
 #
 # Origin rings, one per subbasin; each per-origin panel draws its origin's:
-# the key hexes of each subbasin that an occupancy map can colour (water
-# fraction ≥ `dilution_min_water_fraction`; the land and sliver hexes the
-# assignment also holds stay white, and a ring round them would float off
-# the coloured edge), dissolved, grown by `origin_ring_buffer_hex_radii` (in
-# EPSG:3035, metres), exterior only — no ring around the unassigned island
-# hexes inside.
+# the key hexes of each subbasin that a mean particle density (dilution) map
+# can colour (water fraction ≥ `dilution_min_water_fraction`; the land and
+# sliver hexes the assignment also holds stay white, and a ring round them
+# would float off the coloured edge), dissolved, grown by
+# `origin_ring_buffer_hex_radii` (in EPSG:3035, metres), exterior only — no
+# ring around the unassigned island hexes inside.
 
 # %%
 h0_fine = xr.open_dataset(
@@ -469,8 +469,9 @@ borders_de = basin_borders.clip(box(de_lon_min, de_lat_min, de_lon_max, de_lat_m
 
 def hex_origin_rings(key_df, buffer_m):
     """Per subbasin name, the exterior of the union of its key hexes that
-    the occupancy maps colour (water fraction ≥ `dilution_min_water_fraction`),
-    grown by ``buffer_m`` metres, as EPSG:4326 lines."""
+    the mean particle density (dilution) maps colour (water fraction ≥
+    `dilution_min_water_fraction`), grown by ``buffer_m`` metres, as
+    EPSG:4326 lines."""
     drawn = (key_df["water_area_m2"] > 0) & (
         key_df["water_area_m2"] >= dilution_min_water_fraction * key_df["area_m2"]
     )

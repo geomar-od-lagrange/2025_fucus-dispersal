@@ -375,10 +375,10 @@ per-origin grid, 026a's per-origin grids and overviews, 026b) outlines that
 origin, so the eye finds the source. Each notebook builds the ring from the
 024a key (`hex_origin_rings`, a notebook-local copy in 025/026a/026b): the
 exterior of the union of the key hexes 024a assigns to the subbasin
-(`helcom_subbasin`, the assignment that defines a release's origin) that an
-occupancy map can colour (water fraction ≥ `dilution_min_water_fraction`),
-grown by `origin_ring_buffer_hex_radii` (default 0.25) in EPSG:3035, exterior
-only (no ring round unassigned island hexes). It follows the hex edges the map
+(`helcom_subbasin`, the assignment that defines a release's origin) that a
+mean particle density map can colour (water fraction ≥
+`dilution_min_water_fraction`), grown by `origin_ring_buffer_hex_radii`
+(default 0.25) in EPSG:3035, exterior only (no ring round unassigned island hexes). It follows the hex edges the map
 draws, so coastal hexes do not poke out of the ring (authors, 2026-12-08).
 Considered: the subbasin's model-water outline cut along the 006 borders
 (coastal hexes poke out of it, and the drawn partition differs from the
