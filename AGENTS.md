@@ -143,7 +143,7 @@ filename.
   weighting as 024e/024f applied to 024c's origin→target subbasin axis,
   reduced from the 024d sidecar. One store per rate-model member; emits
   both `w_obs` and `n_obs` so 028 compares weighted and unweighted on one
-  population (real drifters only — unlike 024c, which keeps land seeds).
+  population (real drifters only, as every store).
 - `notebooks/025_*`, `notebooks/026_*`, `notebooks/026a_*`,
   `notebooks/026b_*`, `notebooks/027_*`, `notebooks/028_*`,
   `notebooks/029_*`, `notebooks/030_*`, `notebooks/031_*` — lightweight
@@ -189,8 +189,8 @@ filename.
 - `notebooks/039_*` — trajectory overview: tracks of matched release pairs
   (same date and release cell, real drifters in both) of two regimes
   overlaid on one map, each cut at a beaching time sampled from the 024e
-  production rate model (rebuilt per track from the 024d sidecar) and dotted
-  there, uncut tracks to 180 d; from the trajectory zarrs; 600 dpi.
+  production rate model (rebuilt per track from the 024d sidecar), uncut
+  tracks to 180 d; from the trajectory zarrs; 600 dpi.
 - `notebooks/040_*` — chain grid: mean particle density at 180 d along the
   model-choice chains, two figures (bottom → bed friction → bed friction
   with beaching; surface + Stokes drift without → with beaching), read from 026's

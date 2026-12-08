@@ -192,8 +192,8 @@ hides the released denominator). Weight is survival-weighted (`exp(−A)`) for a
 024f member and plain for the counts store. `N_released · T` is the
 age-bin-0 samples of the pooled releases (sentinel targets included; per
 origin in 026a) times `T / age_bin_days`: 024f's exact denominator
-([survival_occupancy.md](survival_occupancy.md)), held by the counts store
-over `release_hex ≥ 0`. Beaching loss and domain exits therefore lower the
+([survival_occupancy.md](survival_occupancy.md)), held identically by the
+counts store. Beaching loss and domain exits therefore lower the
 maps instead of being normalised away, and Σ density · area ≤ 1; the runs
 print `remaining / released` per horizon (and per origin). The 90 %-area
 metric (026 → 035) and the median age keep their normalisation over the
@@ -223,15 +223,13 @@ floor and above the top. Considered a per-figure
 `LogNorm`; rejected, the same colour meant different occupancies between
 figures.
 
-**Sentinel rows.** `release_hex` or `target_hex` of -1 (land-seeded
-particles, obs that left the BSH domain) carry no geometry and are dropped
-from numerator and denominator. Each notebook prints the excluded share
-(~34.9 % of raw `n_obs` in production — land-seeded releases dominate it;
-024f holds water-seeded drifters only, so a survocc read drops just the
-`target_hex = -1` rows). Origin `-1` releases stay in the basin-wide maps
-and are left out of the per-origin panels.
-The land-seeded mask itself is 010's per-trajectory `land_seed` in every
-viz ([wall_velocity.md](wall_velocity.md)).
+**Sentinel rows.** `target_hex = -1` (obs of a real drifter that left the
+BSH domain) carries no geometry and is dropped from numerator and
+denominator; each notebook prints the excluded share. No store holds land
+seeds: 024 and 024d both select 010's `land_seed == 0` drifters
+([wall_velocity.md](wall_velocity.md)), so the counts and 024f stores are
+one population. Origin `-1` releases stay in the basin-wide maps and are
+left out of the per-origin panels.
 
 **No depth contour.** The 025/026 family and 034 maps carry no isobath; hexes, subbasin borders
 and the model coastline are the only layers. Considered the BSH H0 3 m
@@ -528,7 +526,7 @@ only, the window's `weight, percentage, dilution` plus `median_age_days`).
 026 emitted once per origin (HELCOM) subbasin, filtered on the **release**
 side via the key's `helcom_subbasin`, while target hexes still range over
 the whole domain — it answers "where do propagules *from this subbasin*
-go?". `_outside` (-1) and land-seeded releases are reported, not mapped.
+go?". `_outside` (-1) releases are reported, not mapped.
 Each origin is normalised over its own releases (cross-origin totals differ
 by orders of magnitude, so a basin-wide normalisation would wash out the
 smaller sources): a density colour is the same mean particle
@@ -619,10 +617,10 @@ plots the survival-weighted `w_obs`. It pools the release years, restricts
 to one release `season`, drops `-1` (unnamed/outside) rows and reports the
 dropped fraction. With the shoreward subbasin rule
 ([hexbinning_and_connectivity.md](hexbinning_and_connectivity.md)) that
-fraction is the genuinely un-Baltic part of the domain plus, for the
-unweighted store only, the land-seeded particles counts keeps as
-`release_hex == -1`; 024g's population excludes those by construction, so
-the weighted matrix drops less than the unweighted one. No hex geometry, no cartopy — every panel is `imshow` on
+fraction is the genuinely un-Baltic part of the domain (releases outside
+the named subbasins, residence there, domain exits). 024c and 024g hold the
+same population (real drifters), so the two dropped fractions differ only
+by the survival weighting. No hex geometry, no cartopy — every panel is `imshow` on
 a plain subbasin × subbasin grid. Both axes run west → east (KAT SOU GRB KIE
 MEC ARK BOR GDA EGB WGB GRI NBP GFI ALA BOS QUA BOB, 026a's overview order)
 with three-letter codes as tick labels set at plot time; 029's
@@ -1253,8 +1251,8 @@ right-hand panel on its own at the full page width.
 - **Land share from the zarrs.** 010 seeds cell-major, so trajectory `i`
   belongs to cell `i // particles_per_cell`; a particle is land-seeded when
   010 flags it (`land_seed`: release position in a land cell of the 005 land
-  set, 024's `release_hex = -1`). The 024 counts store holds the land-seeded
-  total but no cell id, so the zarrs are the only per-cell source; reading
+  set). No store holds land seeds (024 and 024d drop them), so the zarrs are
+  the only source; reading
   `land_seed` of 73 zarrs takes seconds. One regime-year (7 300 particles per
   cell) suffices: the land set is fixed over the forcing period and differs
   between regimes only in a few fine-grid cells, so releases differ only by
@@ -1348,7 +1346,7 @@ self-retention range. Run after 028 for every regime and tag drawn.
 [`039_TrajectoryOverview`](../notebooks/039_TrajectoryOverview.py)
 (`scripts/039_TrajectoryOverview_job.sh [regimes_csv] [n_tracks]`): an
 illustration of the run setup, `n_tracks` (3 000) hourly tracks per
-regime, each cut at a sampled beaching time (dot) or else run to
+regime, each cut at a sampled beaching time or else run to
 `max_age_days` (180 d), overlaid on one map with the
 model coastline and 006's subbasin borders (026's extent and strokes), one
 default-cycle colour per regime (C0, C1, ... in `regimes_csv` order, which
@@ -1379,10 +1377,9 @@ is also the draw order: first at the bottom); default
   residual `Σ W(180 d)` per `release_hex` against the 024e partition (and
   its attrs against 039's rate parameters). Prints cut share vs the
   expected `mean(1 − W(180 d))` and 029's pooled beached % at 180 d.
-- **Override: beaching dots**, regime colour with a 0.15 pt black edge,
-  `markersize` 1.5 pt, drawn above tracks, coastline and rings: the
-  dark edge separates a dot from its own regime's tracks and from the
-  coastline it sits on, and on top nothing hides the lower regime's dots.
+- **No beaching markers**: the figure shows track coverage under beaching,
+  not where beaching happens (029 maps that). Considered regime-coloured
+  dots at the cut; rejected, along the coast they read as a thicker coastline.
 - **Cluster sampling.** The zarrs are chunked 10 000 trajectories, so a
   scattered pick reads whole chunks. Per release date one chunk is drawn with
   probability proportional to its eligible count, then `n_tracks` pairs
@@ -1398,8 +1395,7 @@ is also the draw order: first at the bottom); default
   rejected, sub-pixel lines draw as antialiasing haze.
 - **Override: 600 dpi** (the only 025–041 figure not at 300 dpi). At 300 dpi
   one pixel is 0.24 pt, so 0.12 pt lines would again be sub-pixel haze.
-- Legend upper left: one line and one "beached (<regime>)" dot entry per
-  regime; no ticks (plain lon/lat axes, 026's aspect).
+- Legend upper left: one line entry per regime; no ticks (plain lon/lat axes, 026's aspect).
 
 ## Notebook 040 — Chain grid (special case)
 

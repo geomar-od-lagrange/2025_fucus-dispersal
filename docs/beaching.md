@@ -45,13 +45,13 @@ into the source zarr) and `release_hex` (int32, `024a` key space).
 |---|---|---|---|
 | `w_on` | float16, Zstd | onshore Stokes (m/s); exactly 0 outside the sampled band | exact for the zeros; max abs error on the beached fraction 2e-8, per-hex ≤ 4e-5 rel. |
 | `dist` | uint8, 25 m steps | distance to BSH land; 255 = beyond `band_max_m` or no position | 25 m ≪ `raster_dx_m` = 500 m; nulling beyond the band halves the array |
-| `hex` | int32 | `024a` hex id of the position, everywhere; -1 = no position | survival occupancy needs the hex in open water too; 190 k ids do not fit int16; runs compress ~200× |
+| `hex` | int32 | `024a` hex id of the position, everywhere: `hp.label` at the exact float64 position, as 024; -1 = no position | survival occupancy needs the hex in open water too; the same label as 024 keeps 024e/f/g and the counts store on one hex set (a 500 m raster-cell lookup flipped ~2 % of samples into a neighbour hex); 190 k ids do not fit int16; runs compress ~200× |
 | `ff` | uint8, percent | flat fraction of the nearest coastal land cell, in band (0 outside) | the substrate axis of the rate model; one byte, compresses like `dist` |
 | `disp` | uint8, km | crow-flies displacement from release; 255 = saturated | slowly varying, so it compresses like `hex` |
 
 Attrs record provenance and the sampling contract the reducers assert against
 (`band_max_m`, `window_days`, `raster_dx_m`, `stokes_fill_max_cells`,
-`hex_radius`, `shoreclass_sha256`, `release_time`/`release_doy`/`regime`/`release_year`,
+`hex_radius`, `hex_labelling = "position"`, `shoreclass_sha256`, `release_time`/`release_doy`/`regime`/`release_year`,
 source trajectory and obs counts, `builder`, `git_sha`); chunks are `(10000, nobs)`,
 every array written with `numcodecs.Zstd(level=5)`.
 
@@ -61,7 +61,8 @@ over them — so a member costs ~2.5 s per zarr against the ~90 s a re-read of t
 trajectories and the raw wave field costs. ~110 MB per zarr at
 `window_days = 220` (~74 GB for `surface_stokes` 2016–2025, about the same
 per bottom regime), ~94 s per zarr to build, single-process numpy, no
-Dask. The sidecar is regime-agnostic: it samples the raw wave field at
+Dask. Labelling `hex` at the exact position adds ~5 % (297.5 s against
+283.6 s for the raster lookup on one 87 200-trajectory zarr; peak RSS 11.4 GiB). The sidecar is regime-agnostic: it samples the raw wave field at
 whatever positions the trajectory zarr holds. Considered and rejected: a sparse (COO) layout — 73–81 % of particle-hours
 are in band, dense wins; storing `s(w)` or `Σ s` instead of `w_on` — freezes the
 functional form, which is what the sidecar exists to free; zarr's default

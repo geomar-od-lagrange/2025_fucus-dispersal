@@ -2,8 +2,24 @@
 
 Author ruling: land seeds (010's per-trajectory `land_seed`) must never enter a
 product. This plan also fixes a bug found while checking for land seeds. 024d
-labels hexes by raster cell, so its hexes differ from 024's. Plan only. The
-authors decide before any rerun.
+labels hexes by raster cell, so its hexes differ from 024's.
+
+**Author decisions (2026-12-08).**
+(a) 024: full rerun, land seeds dropped at the source (`isel` on
+`land_seed == 0` before labelling; assert no `release_hex = -1`).
+(b) 024d: full rerun, `hex` = `hp.label` at the exact position (as 024), with
+a `hex_labelling = "position"` sidecar attr that `sidecar_is_current` and the
+024e/f/g reducers check.
+(c) 024b: code gets the same selection, no rerun (output unchanged).
+024c: no logic change, rerun after 024. 036 stays. "Beaching" terminology
+stays. Same day, scope addition: the hex-union origin ring (key hexes,
++0.25 hex radius) is the only origin ring in 025/026a/026b; 006 no longer
+writes `subbasin_regions.geojson`.
+
+**Status.** Code, docs and the chain script
+(`scripts/submit_land_seed_rerun.sh`) are implemented; validated on a
+subset (see "Verification"). Not yet submitted: the authors submit after the
+cost estimate.
 
 ## Findings
 
@@ -66,7 +82,7 @@ The +s figures are 3.8 / 0.3 / 0.3 %.
    finite, and that no `release_hex = -1` row exists after the groupby.
    `target_hex = -1` stays: these are domain exits.
 2. **024b:** the same selection, replacing the NaN-mask and the `>= 0` filter.
-   The output does not change.
+   The output does not change, so it is not rerun.
 3. **024c:** no logic change. Origin −1 now means only real drifters released
    in hexes outside the named subbasins.
 4. **024d: label `hex` with `hp.label` at the exact position**, inside the
@@ -95,12 +111,17 @@ Costs are taken from sacct of the last production jobs.
 | 6 | 025–031 ConsumersAll | 1 job | ~55 min on 12 × 8 cores (24930596) | afterok 1, 2, 5 |
 | 7 | 032, 033, 034, 035, 037, 038, 040 | 1 job each | ≤ 1 h each (time limits 15 min to 1 h) | 035 and 040 after 026 and 029; 037 after 026; 038 after 028 |
 
-036, 039 and 041 do not change: 039 and 041 check only per-release-hex
-residuals, and `release_hex` is already exact `hp.label` (024d:713). 033
-does change: it groups 024e by `beach_hex`.
+036 does not change. 039 and 041 read the 024d sidecars and the 024e store
+(039 rebuilds 024e's per-hour exponent from the sidecar), so they are rerun
+after step 5; their values move only through the sidecar rebuild. 033 does
+change: it groups 024e by `beach_hex`. 024b (row 3) is skipped (decision c).
 
-`scripts/submit_downstream_chain.sh` already encodes stages 1–6. Use it
-without the 010 dependency, or with the per-stage submit scripts.
+`scripts/submit_land_seed_rerun.sh` queues the whole graph: 024 → 024c per
+(regime, year); 024d → 024e/f/g per regime (full member table, incl. the 031
+sweep); the 025–035 consumer matrix after both; then 033 ×5 seasons, 037,
+038, 040 (one work-list job), the paper's 026a overviews at 90,180 for
+surface_stokes and bottom_ub49, 039 and 041 (after 024e/f/g), and the 032
+headline.
 
 Considered and rejected, unless the authors prefer the shortcut:
 - Filtering the existing 024 partitions to `release_hex >= 0`. It gives the
@@ -153,3 +174,21 @@ docstring reference to "024's `release_hex = -1`" (`036_SeedingMap.py:166`,
 - The 026 T180 ALL weighted hex set is a subset of the unweighted one, for
   all three regimes.
 - 024g `n_obs` equals 024c `n_obs` for origin ≥ 0.
+
+### Results (2026-12-08, tmp_land_seed_check/)
+
+- **024**, surface_stokes 2019, the six December releases (doy 336–361),
+  rebuilt into a tmp output root: no `release_hex = -1` row; Σ n_obs
+  1 808 621 760 = old store 2 762 496 000 − old −1 rows 953 874 240 (all of
+  which had `target_hex = -1`); 4 574 713 rows, outer join against the old
+  store's `release_hex ≥ 0` rows matches every row and every `n_obs`.
+- **024d**, surface_stokes 2019-12-07 (the traced case), one sidecar:
+  `hex` equals `hp.label` on the float64 trajectory positions for 100 % of
+  301 994 880 finite samples (no non-finite samples; `-1` only where NaN);
+  the old raster `hex` differs on 2.55 %; traj 101 obs 871 now 8541 (old
+  8804). `trajectory`, `release_hex`, `w_on`, `dist`, `ff`, `disp` are
+  identical to the old sidecar. Build 297.5 s against 283.6 s (+5 %), peak
+  RSS 11.4 GiB (job books 18 GB/task).
+- Consumers 025, 026, 026a, 026b ran on bottom_ub49 2019 ALL (counts branch);
+  the hex-union origin ring renders in 025/026a/026b.
+

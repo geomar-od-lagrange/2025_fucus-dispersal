@@ -30,7 +30,7 @@ Raw zarrs stay the source of truth for per-trajectory diagnostics.
 
 | column        | meaning                                                          |
 |---------------|------------------------------------------------------------------|
-| `release_hex` | hex containing the particle's release point; `-1` if land-seeded |
+| `release_hex` | hex containing the particle's release point (always a key hex) |
 | `release_doy` | release day-of-year of the originating zarr                      |
 | `age_bin`     | floor(particle age / `age_bin_days`) — default 10 d, no upper cap|
 | `target_hex`  | hex containing the particle position at this obs; `-1` if NaN    |
@@ -44,12 +44,12 @@ files are tiny next to the trajectory zarrs upstream.
 dedupe `(trajectory_id, target_hex)` at query time against the raw
 zarrs. Subbasin is **not** a grouping dim — recover via the key file.
 
-`-1` is `hextraj.INVALID_HEX_ID`, surfaced when lon/lat is NaN — i.e.
-land-seeded trajectories (010's `land_seed`, masked to NaN) and any
-out-of-domain positions. Preserved on disk so the land-seeded fraction
-is queryable (`counts[counts.release_hex == -1].n_obs.sum()`); filter
-with `release_hex >= 0` / `target_hex >= 0` at query time when only
-valid hexes are wanted.
+Only real drifters enter: 024 selects `land_seed == 0` trajectories (010's
+per-trajectory flag) before labelling, and asserts no `release_hex = -1` row.
+The land-seeded share is a seeding property, read from the trajectory zarrs
+by 036, not from any store. `target_hex = -1` is `hextraj.INVALID_HEX_ID`,
+surfaced when a real drifter has no position (left the domain); filter with
+`target_hex >= 0` at query time when only mapped hexes are wanted.
 
 ## Distance schema
 
@@ -59,13 +59,12 @@ valid position, equirectangular 111 km/deg metric) binned per source hex.
 
 | column         | meaning                                                         |
 |----------------|-----------------------------------------------------------------|
-| `release_hex`  | hex containing the particle's release point (≥ 0; land dropped) |
+| `release_hex`  | hex containing the particle's release point (always a key hex)  |
 | `release_doy`  | release day-of-year of the originating zarr                     |
 | `distance_bin` | floor(final displacement / `distance_bin_km`) — default 1 km, no cap |
 | `n_traj`       | number of trajectories in this bin                              |
 
-Unlike counts, land-seeded particles are **dropped** here (a displacement
-from a land seed is meaningless), so `release_hex` carries no `-1`.
+As in counts, only real drifters (`land_seed == 0`) are selected.
 
 A histogram, not pre-computed quantiles, because histograms are
 **additive**: pooling Aug/Sep across years is summing partitions, then
@@ -100,7 +99,7 @@ re-aggregation: no counts row is dropped or duplicated, so the sum is
 conserved and checked as the build's validation gate
 (`conn["n_obs"].sum() == counts["n_obs"].sum()`). Two distinct unnamed
 states fold to the single sentinel `-1` on each side: hexes absent from the
-key (land-seed/NaN, `hex_id == -1` in counts) and in-key hexes outside every
+key (`target_hex == -1` in counts, no position; target side only) and in-key hexes outside every
 named polygon (`helcom_subbasin == -1`, the `_outside` category). Filter with
 `>= 0` at read time for named-subbasin-only views, same convention as the
 counts store.
@@ -136,11 +135,11 @@ output_root/HexAggregates/
 | `n_obs` | unweighted particle-timesteps |
 | `w_obs` | survival-weighted particle-timesteps (`Σ exp(−A)`) |
 
-`n_obs` is emitted alongside `w_obs` — not read back from 024c — because the
-two stores describe **different populations**: the sidecar holds water-seeded
-("real") drifters only (024d drops 010's `land_seed` particles), while 024/024c keep land-seeded particles as `-1` sentinel rows.
-Carrying both weights over the same rows is what makes 028's weighted vs.
-unweighted comparison self-consistent. Build gates: `w_obs <= n_obs`
+`n_obs` is emitted alongside `w_obs` so 028's weighted vs. unweighted
+comparison reads both weights off the same rows. 024c and 024g hold the same
+population — real drifters only (024 and 024d both drop 010's `land_seed`
+particles) — and label hexes the same way (`hp.label` at the exact
+position), so 024g `n_obs` equals 024c `n_obs` within the reduction window. Build gates: `w_obs <= n_obs`
 everywhere, the `n_obs` total equals every `(trajectory, obs)` sample in the
 window (nothing dropped — `-1` targets are kept), and age bin 0 holds exactly
 `released real drifters × age_bin_days × 24` samples.
