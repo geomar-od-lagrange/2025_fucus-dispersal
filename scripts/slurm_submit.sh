@@ -30,6 +30,10 @@
 #   SBATCH_CALL_TIMEOUT   seconds before an sbatch call is killed (default 120)
 #   SQUEUE_CALL_TIMEOUT   seconds before a squeue call is killed (default 30)
 #   SQUEUE_RETRIES        lookup attempts before "unknown" (default 6)
+#   DRY_RUN               non-empty: print the sbatch call on stderr and return
+#                         a fake numeric id ("<id> dry-run") without touching
+#                         the queue, so a whole chain -- sub-submitters
+#                         included -- can be rehearsed through the real path
 
 _robust_sbatch_seq=0
 
@@ -75,6 +79,12 @@ robust_sbatch() {
         [ "${a}" = "--parsable" ] && has_parsable=1
     done
     [ -n "${has_parsable}" ] || args=(--parsable "${args[@]}")
+
+    if [ -n "${DRY_RUN:-}" ]; then
+        echo "DRY_RUN sbatch ${args[*]}" >&2
+        echo "$(( 90000 + RANDOM )) dry-run"
+        return 0
+    fi
 
     local existing
     if ! existing=$(slurm_id_for_name "${name}"); then
