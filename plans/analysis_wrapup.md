@@ -185,13 +185,14 @@ Commit `b4802f9` added the `024c` residence-connectivity store
 (`(origin_subbasin, target_subbasin, release_doy, age_bin) → n_obs`) and
 the `028` matrix heatmap (linear + log). Remaining:
 
-- Row-normalised **emission-fraction** matrix — `x / x.sum(axis=1)`, one
+- Row-normalised **connectivity matrix** (share of the origin's particle-time
+  in each target) — `x / x.sum(axis=1)`, one
   figure per cumulative age horizon.
 - Age-horizon matrices — half-open and cumulative, ages `< T` days.
 - Survival-weighted connectivity — `024g_BuildSurvivalConnectivity` plus
   the `028` `member` parameter (`""` → unweighted 024c, a rate-model tag →
   024g `w_obs`).
-- Interannual mean/min/max of the emission fraction over the four release
+- Interannual mean/min/max of the row-normalised connectivity over the four release
   years.
 - Docs and CSV export (§6), both in place.
 
@@ -279,7 +280,7 @@ under `output_root/Exports/<notebook>/`.
 
 - **Connectivity matrices → CSV** — long-form
   `connectivity_<regime>_<season>_<member-or-unweighted>_T<horizon>d_` +
-  `{n_obs, emission_fraction, emission_fraction_by_year}.csv` from `028`.
+  `{n_obs, share, share_by_year}.csv` from `028`.
 - **Percentage / dilution maps → GeoJSON** — EPSG:4326 hex geometry with
   `hex_id, n_obs, percentage, dilution` (plus `origin_subbasin` /
   `release_year` where faceted) from `025`/`026`/`026a`/`026b`, and the

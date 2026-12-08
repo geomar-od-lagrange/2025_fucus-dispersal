@@ -39,7 +39,7 @@ prototype).
   divided by Σ `weight`, per `release_hex`, pooled like the left panel.
   Confirmed by the authors.
 - **Connectivity keeps its own colormap** (authors: distinct from the
-  dilution turbo, but with more structure). Emission fraction and dilution
+  dilution turbo, but with more structure). Row-normalised connectivity and dilution
   are different quantities, so they should not share colours.
 - **Fig 3 + 5 merge in 035.** 029 exports the stranded curve as CSV and 035
   draws three stacked panels on one shared x-axis. Stranding is cumulative by

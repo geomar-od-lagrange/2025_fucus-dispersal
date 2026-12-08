@@ -150,7 +150,7 @@ filename.
   `notebooks/029_*`, `notebooks/030_*`, `notebooks/031_*` — lightweight
   parquet-only consumers (no Dask cluster): hex relative-density maps —
   share of particle-time and, per km² of hex water area, dilution
-  (025, 026b) or occupancy of the released particle-time (026, 026a), one
+  (025, 026b) or mean particle density of the released particle-time (026, 026a), one
   release season per run with the `release_years` (2016–2024) pooled, from the 024
   counts (unweighted) or 024f (survival-weighted, via the `member`
   parameter) store (025), the same at cumulative elapsed-time horizons via
@@ -159,8 +159,9 @@ filename.
   release year (026b), per-source-hex crow-flies distance
   quantiles via the 024b store (027), the subbasin connectivity views from
   the 024c (unweighted) or 024g (survival-weighted, via the `member`
-  parameter) stores — raw matrix, row-normalised emission fraction per age
-  horizon, and interannual range, with CSV exports (028), beaching maps
+  parameter) stores — raw matrix, row-normalised connectivity (share of the
+  origin's particle-time spent in each target) per age horizon, and
+  interannual range, with CSV exports (028), beaching maps
   (where stranded beside stranded % by release hex) and the
   afloat-by-origin-subbasin table (029) and survival occupancy
   heatmaps (030) for one 024e/024f member, and the rate-model sweep
@@ -179,14 +180,22 @@ filename.
   (the 024a key's assignment) and the land-seeded share per cell, read
   from `land_seed` of one regime-year of trajectory zarrs.
 - `notebooks/037_*` — median-age grid: median particle age per hex,
-  columns with | without stranding, one row per regime (at most two per
-  figure), read from 026's median-age GeoJSONs (so after 026).
-- `notebooks/038_*` — emission-fraction grid: one 2×2 per regime, columns
-  with | without stranding, rows age < 30 | < 180 d, read from 028's
-  emission-fraction CSVs (so after 028).
-- `notebooks/039_*` — trajectory overview: full 180 d tracks of matched
-  release pairs (same date and release cell, real drifters in both) of two
-  regimes overlaid on one map, from the trajectory zarrs; 600 dpi.
+  columns with | without stranding, one row per regime, or with stranding
+  only as one row of regimes (at most two per figure), read from 026's
+  median-age GeoJSONs (so after 026).
+- `notebooks/038_*` — connectivity-matrix grid: one figure, columns
+  regimes (default surface_stokes | bottom_ub49) × with | without beaching
+  (`weighting`), rows age < 30 | < 180 d, read from 028's connectivity
+  share CSVs (so after 028).
+- `notebooks/039_*` — trajectory overview: tracks of matched release pairs
+  (same date and release cell, real drifters in both) of two regimes
+  overlaid on one map, each cut at a beaching time sampled from the 024e
+  production rate model (rebuilt per track from the 024d sidecar) and dotted
+  there, uncut tracks to 180 d; from the trajectory zarrs; 600 dpi.
+- `notebooks/040_*` — chain grid: mean particle density at 180 d along the
+  model-choice chains, two figures (bottom → bed friction → bed friction
+  with stranding; surface + Stokes drift without → with stranding), read from 026's
+  per-horizon GeoJSONs (so after 026).
 
 ## Data access
 
@@ -358,7 +367,7 @@ kwargs that override defaults until a real need shows up.** Concretely:
 - Prefer xarray's built-in plotting (`.plot`, `.plot.line`, `.plot.scatter`,
   faceting via `col=` / `row=` / `hue=`) over raw matplotlib.
 
-One standing exception: the `025`–`039` figure notebooks save print-ready
+One standing exception: the `025`–`040` figure notebooks save print-ready
 figures at a fixed 180 mm page width and 300 dpi (039 at 600 dpi), because
 those PNGs *are* the manuscript figures — see [docs/visualisations.md](docs/visualisations.md).
 

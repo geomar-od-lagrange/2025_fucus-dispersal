@@ -162,15 +162,15 @@ CSVs keep the full HELCOM names in that row order. Three views:
 
 - **Raw residence matrix**, log scale (half-decade classes, as below),
   pooled over the reduction window.
-- **Emission fraction** `x / x.sum(axis=1)` — the share of an origin's
-  cumulative particle-time that sits in each target, one figure per age
+- **Row-normalised connectivity** `x / x.sum(axis=1)` — the share of an
+  origin's cumulative particle-time spent in each target, one figure per age
   horizon `T`. Cumulative and half-open: ages `< T` days, i.e.
   `age_bin * age_bin_days < T`. Row-normalising is what makes origins
   comparable; raw rows differ by orders of magnitude with release count.
   Discrete 1–2–5 classes per decade over 1e-5 … 1, shared across horizons,
   regimes and members; style in
   [visualisations.md](visualisations.md#notebook-028--subbasin-connectivity-matrices-special-case).
-- **Interannual range** — the emission fraction recomputed per release year,
+- **Interannual range** — the row-normalised connectivity recomputed per release year,
   reduced to mean / min / max per (origin, target, horizon).
 
 **Stranded column (survival-weighted runs).** `w_obs` counts each hour at
@@ -200,8 +200,8 @@ unweighted raw matrix would cover different ages.
 
 Exports land under `output_root/Exports/028/` as long-form CSV,
 `connectivity_<regime>_<season>_<member-or-unweighted>_T<horizon>d_` +
-`{n_obs, emission_fraction, emission_fraction_by_year}.csv` (the two
-emission-fraction files carry `target_subbasin == "stranded"` rows in a
+`{n_obs, share, share_by_year}.csv` (value columns `n_obs`, `share`, and
+`share_mean` / `share_min` / `share_max` / `n_years`; the two share files carry `target_subbasin == "stranded"` rows in a
 survival-weighted run); figures under
 `output_root/Figures/028/` with the same tags in the filename.
 

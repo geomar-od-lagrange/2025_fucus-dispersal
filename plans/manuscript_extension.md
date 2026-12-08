@@ -157,7 +157,7 @@ Each item: what the note asks, what exists, what is proposed.
 ### P5. Beaching by origin → destination over time (notes Q4, Fig 5)
 
 - Exists: 024e store carries `release_hex`, `beach_hex`, `beach_age_bin`;
-  029 maps stranding; 028 does emission fraction per age horizon on the
+  029 maps stranding; 028 does the row-normalised connectivity matrix per age horizon on the
   connectivity stores.
 - The note's pie-per-cell (Nadal et al. 2024) does not read at 17 × 17.
   Proposed: an origin-subbasin → stranding-subbasin matrix of beached weight

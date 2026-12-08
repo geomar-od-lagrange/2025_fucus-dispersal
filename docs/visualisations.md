@@ -17,10 +17,10 @@ listed here should be dropped.
 | 023 | Density + mean-age maps | Per-run (papermill regime) | Whole Baltic · Per subbasin · German waters · Per quarter |
 | 025 | Hex relative-density maps | Per-run (regime + season + radius + member) | Baltic percentage+dilution · German-waters zoom · per origin subbasin |
 | 026 | Hex time-horizon relative-density maps | Per-run (regime + season + radius + member) | Cumulative elapsed-time horizons (30/60/90/180 d), `release_years` pooled · median particle age per hex over the window · area holding 90 % of the cloud at every age-bin edge (CSV) |
-| 026a | 026 per origin subbasin | Per-run (regime + season + radius + member) | One percentage and one occupancy figure per origin (HELCOM) subbasin · overview grid of every origin's occupancy map on one shared scale per overview horizon (30/180 d) |
+| 026a | 026 per origin subbasin | Per-run (regime + season + radius + member) | One percentage and one mean-particle-density figure per origin (HELCOM) subbasin · overview grid of every origin's density map on one shared scale per overview horizon (30/180 d) |
 | 026b | 026a per origin subbasin and year | Per-run (regime + season + radius + member) | One percentage and one dilution figure per (origin subbasin, release year) |
 | 027 | Hex distance-quantile maps | Per-run (regime + radius + season) | One 1xN panel row, one panel per quantile (0.1/0.5/0.9), the season's releases pooled across `release_years` |
-| 028 | Subbasin connectivity matrices | Per-run (regime + radius + season + member) | Raw residence over the 180 d window · emission fraction per cumulative horizon (30/60/90/180 d) · interannual range |
+| 028 | Subbasin connectivity matrices | Per-run (regime + radius + season + member) | Raw residence over the 180 d window · row-normalised connectivity (share of the origin's particle-time in each target) per cumulative horizon (30/60/90/180 d) · interannual range |
 | 029 | Beaching maps | Per-run (regime + radius + member + season) | Fig 2 pair: where stranded + stranded % by release hex at 180 d · source/sink substrate contrast · cumulative horizons (30/60/90/180 d) · afloat by origin subbasin (table + CSV) · stranded-share curve with interannual band · displacement at stranding |
 | 030 | Survival heatmaps | Per-run (regime + radius + member + season) | 2 × 4 grid, a column per snapshot bin ending at 30/60/90/180 d: present (% of released) row · surviving fraction row, both on discrete bins, one colorbar per row; drifting-fraction curve with interannual band |
 | 031 | Beaching sweep | Per-run (regime + radius + season) | Five statistics across members with interannual bars · where-stranded maps across members |
@@ -29,9 +29,10 @@ listed here should be dropped.
 | 034 | Bed-friction comparison | Two regimes (`bottom` vs `bottom_ub49`) + season + radius | Area / √area holding 90 % of particle-time at 30/60/90/180 d, `release_years` pooled and per year · √area ratio friction / no friction vs. horizon with interannual band · side-by-side map pair at 90 d · stranded % table (production 024e member) |
 | 035 | Stranding + area time series | Overlaid (one line per regime, each at its 026 weighting tag) + season | Two stacked panels vs. age / horizon, every age-bin edge: stranded % (029's CSV per regime) · √area holding 90 % of particle-time with the area on a secondary axis (026's CSVs); pooled line + per-year min–max band; `seasons` layout: the same two quantities as swarms at 10–180 d, one point per regime × season × release year |
 | 036 | Seeding map | Regime-free (one radius) | The 872 release cells by HELCOM subbasin · land-seeded share per cell |
-| 037 | Median-age grid | Regimes as rows + season | Median particle age per hex, with \| without stranding, from 026's GeoJSONs |
-| 038 | Emission-fraction grid | Per-run (regime + season) | 2×2: with \| without stranding × age < 30 \| < 180 d, from 028's CSVs |
+| 037 | Median-age grid | Regimes as rows (or panels) + season | Median particle age per hex, with \| without stranding (`both`) or with stranding only (`weighted`), from 026's GeoJSONs |
+| 038 | Connectivity-matrix grid | Per-run (regimes + weighting + season) | regimes (default S \| F) × with \| without beaching, rows age < 30 \| < 180 d, from 028's CSVs |
 | 039 | Trajectory overview | Overlaid (one colour per regime) | 3 000 matched release pairs, full 180 d hourly tracks, `release_years` pooled, from the trajectory zarrs |
+| 040 | Chain grid | Fixed regime chains + season + horizon | Mean particle density at T = 180 d, two figures: bottom → bed friction → bed friction with stranding; surface + Stokes drift without → with stranding, from 026's GeoJSONs |
 
 ## Cross-cutting choices
 
@@ -135,7 +136,7 @@ its peak** (030's discrete bins are fixed outright, see 030): the `exp(−A)` ta
 far down, and how far depends on the rate-model member, so a percentile floor
 would give every member its own dynamic range. 025's and 026b's
 **dilution** maps, weighted or not, keep the 1st-percentile floor (below;
-the occupancy maps have a fixed scale).
+the mean-particle-density maps have a fixed scale).
 Considered the four-decade floor there too; rejected, dilution divides by
 water area, so its peak sits in near-land hexes with a sliver of water: on
 a survival-weighted surface_stokes JJA test pool (2019–2020) at 180 d the
@@ -150,13 +151,13 @@ particle-time (survival-weighted particle-time for a member). In 025 and
 km² of hex water area (`water_area_m2` from the 024a key), so a hex that is
 mostly land is not credited with a whole hex of volume. 026, 026a and 034
 normalise the same column by the *released* particle-time instead and call
-it **occupancy** (below). Percentage is
+it **mean particle density** (below). Percentage is
 linear. Absolute counts are dropped from the headline maps — a count
 is only readable against a release-set size the reader does not have.
 **Sliver mask.** A hex with less than a tenth of its area in water
 (`water_area_m2 < dilution_min_water_fraction · area_m2`, parameter
 default 0.1, in 025/026/026a/026b/034) has NaN `dilution` and is left blank on
-every dilution and occupancy map; zero-water hexes are the limiting case. It keeps its
+every dilution and mean-particle-density map; zero-water hexes are the limiting case. It keeps its
 percentage, and no other product (percentage maps, median age, the 90 %-area
 metric, exports other than the `dilution` column) masks it. Share / area is
 unstable as the area goes to zero: a coastal hex with ~1 km² of water and a few
@@ -173,29 +174,30 @@ colorbar arrow: particle-time is concentrated enough that a few hexes sit two
 decades above the bulk, and scaling to the maximum paints every other hex
 the same dark colour.
 
-**Occupancy (026, 026a, 034): released-normalised transfer function.**
+**Mean particle density (026, 026a, 034): released-normalised transfer function.**
 The code calls it `dilution` (column, `dilution_*` parameters, CSV columns,
-filenames); figures, docs and paper call it occupancy. (030's top row,
+filenames; code comments also say occupancy); figures, docs and paper call it
+mean particle density. (030's top row,
 "present", is a different quantity: % of released drifters in a 10 d
 snapshot bin.)
-Occupancy = Σ weight in the hex over ages `[0, T)` / (`N_released` · `T`) /
+Mean particle density = Σ weight in the hex over ages `[0, T)` / (`N_released` · `T`) /
 water area (km²) — the fraction of the released particle-time per km² of
-water. The colourbar calls it the **time-mean occupancy probability (km⁻²)**:
+water. The colourbar calls it **mean particle density (km⁻²)**; its value is
 the probability that a released particle, observed at a random moment of its
 first `T` days, is adrift (not stranded) in that km²; multiplied by a site's released
 biomass it gives the mean biomass per km² over `[0, T)` (authors,
-2026-10-27; label and name 2026-12-07 — considered "residence time", rejected, it
+2026-10-27; name 2026-12-08, earlier "time-mean occupancy probability" — considered "residence time", rejected, it
 hides the released denominator). Weight is survival-weighted (`exp(−A)`) for a
 024f member and plain for the counts store. `N_released · T` is the
 age-bin-0 samples of the pooled releases (sentinel targets included; per
 origin in 026a) times `T / age_bin_days`: 024f's exact denominator
 ([survival_occupancy.md](survival_occupancy.md)), held by the counts store
 over `release_hex ≥ 0`. Stranding loss and domain exits therefore lower the
-maps instead of being normalised away, and Σ occupancy · area ≤ 1; the runs
+maps instead of being normalised away, and Σ density · area ≤ 1; the runs
 print `remaining / released` per horizon (and per origin). The 90 %-area
 metric (026 → 035) and the median age keep their normalisation over the
 weight present — they describe the shape and age of the cloud that is there.
-One fixed scale for every occupancy figure: `BoundaryNorm` from the
+One fixed scale for every mean-particle-density figure: `BoundaryNorm` from the
 parameters `dilution_floor` = 10⁻⁹ to `dilution_top` = 10⁻³ per km² (whole
 decades; 1 per km² would be all released particle-time in one km²), two
 classes per decade, `extend="both"`, tick labels on whole decades, one shared
@@ -203,7 +205,7 @@ colourbar per figure. Every hex with weight is drawn: below the floor in the
 under colour, above the top in the over colour (the lowest and highest class
 colours); white means no particles, or a zero-water or sliver hex (above). Considered
 masking sub-floor hexes; rejected, the 180 d panel then looked as if material
-vanished. The range follows the data: the largest basin-wide occupancy is
+vanished. The range follows the data: the largest basin-wide density is
 ~5e-4 per km² (no hex above 10⁻³), while 10⁻⁷
 put 17 % (surface, 180 d) to 32 % (bottom) of
 the in-extent hexes in the under colour and drew the basin interiors as one
@@ -238,7 +240,7 @@ contour as a viable-band marker; dropped by the authors.
 where it varies its weighting, inside the figure as a suptitle in plain
 words — `REGIME_LABELS` ("surface + Stokes drift", "bottom", "bottom, bed
 friction") plus "with stranding" (a 024f/024g member) or "without
-stranding" (unweighted): 026 occupancy and median age, 026a overviews (before
+stranding" (unweighted): 026 mean particle density and median age, 026a overviews (before
 the horizon text), 029 where-stranded and 030 survival maps (regime only:
 both always carry the stranding model), 034 map pair (suptitle: horizon,
 weighting; panel titles: regime), 028 / 038 / 037 as their titles
@@ -386,7 +388,7 @@ Override, constants `origin_ring_lw` = 0.6 pt and `origin_ring_zorder` =
 3.7 beside `basin_border_lw` in each consumer: `color="magenta"` over the
 hexes, the grey borders and the coastline. Magenta because turbo has no magenta or purple (and
 viridis, 025/026b's percentage view, only a dark blue-violet at its low end),
-so the ring separates from every occupancy class, the grey borders and the
+so the ring separates from every density class, the grey borders and the
 black coast; 0.6 pt keeps the coast readable underneath. Considered: a black
 2.5× stroke (plain or white-haloed) along the origin's 006 borders only —
 open on the coast side and dark against dark hexes; the closed magenta ring
@@ -446,7 +448,7 @@ elapsed time in `[0, T)`, so panels nest and `T` reads as "by 100 days".
 Each horizon is normalised to its own 100 %, so the panels show how the
 cloud's shape fills in; the concentration trend is read off the colorbars
 and the closing quantile-function plot (each hex's share, log y).
-Percentage and occupancy go to separate figures so each map stays readable
+Percentage and mean particle density go to separate figures so each map stays readable
 at 180 mm. Horizons must be whole multiples of the store's `age_bin_days`
 and ≤ `max_age_days` — a tighter snapshot means rebuilding 024, not a
 different plot.
@@ -500,7 +502,7 @@ Finer below 100 d, where the class edges are closest; colourbar label `days` (th
 the bounds. **Mask:** a hex is drawn only if its share of the
 window's weight (`percentage`) is at or above the 5th percentile of the
 per-hex shares, zero-water hexes excluded (slivers kept: the sliver mask is
-for dilution and occupancy maps only). At
+for dilution and mean-particle-density maps only). At
 production (ALL, 2016–2024; surface_stokes at the production member) that
 keeps 10,048 of 10,581 surface and 5,212 of 5,487 bottom hexes, 100.000 % of
 the weight to three decimals. Considered a 1st-percentile floor on share per
@@ -525,30 +527,30 @@ the whole domain — it answers "where do propagules *from this subbasin*
 go?". `_outside` (-1) and land-seeded releases are reported, not mapped.
 Each origin is normalised over its own releases (cross-origin totals differ
 by orders of magnitude, so a basin-wide normalisation would wash out the
-smaller sources): an occupancy colour is the same time-mean occupancy
-probability (km⁻²) of *that origin's* released particles in every panel, on the shared scale; the
+smaller sources): a density colour is the same mean particle
+density (km⁻²) of *that origin's* released particles in every panel, on the shared scale; the
 percentage figures are linear to the 99th percentile pooled over a figure's
 panels.
 
 **Overview.** Per horizon in `overview_horizons_days_csv` (default
-`"30,180"`), one figure with every mapped origin's log-occupancy map in a
+`"30,180"`), one figure with every mapped origin's log-density map in a
 4-column grid (4 × 4 for the 16 seeding origins) filling the 180 mm width
 (026's `fit_height`, no height cap), panel title = origin
 name, panels in a hard-coded geographic order (Kattegat → The Quark),
 figure
 `OriginSubbasinOverview_<regime>_<season>_r<radius>m_<member|unweighted>_T<h>d_dilution.png`.
 Each panel is still normalised over its own origin and drawn on the shared
-occupancy scale, hexes below the floor not drawn. Panels use the
+density scale, hexes below the floor not drawn. Panels use the
 shared extent (the run prints each origin's share of drawn weight outside
 it, and the maximum). One figure-wide horizontal colorbar
 (`panchor=False`, `pad=0.01`). The per-origin
-`OriginSubbasinTimeHorizonMaps_*` figures (percentage and occupancy, one
+`OriginSubbasinTimeHorizonMaps_*` figures (percentage and mean particle density, one
 figure each, a 2 × 2 horizon grid titled `origin: <name>`) use the same
 layout. Overrides: panel titles at
 `fontsize="medium"` (the longest HELCOM names overrun a 45 mm panel at the
 default `large`); colorbar `pad=0.01` (the default 0.05 is a fraction of
 the whole grid's height, a blank band above the bar). The run also
-prints each origin's share on zero-water and sliver hexes (NaN occupancy, not drawn),
+prints each origin's share on zero-water and sliver hexes (NaN density, not drawn),
 apart from the below-floor share.
 
 ## Notebook 026b — per origin subbasin and year (special case)
@@ -569,7 +571,7 @@ is the product's axis.
 GeoJSON (EPSG:4326, hex geometry) under `output_root/Exports/<nb>/`, named
 `<nb>_<regime>_<season>_<member|unweighted>[_T<horizon>d][_<origin>][_<year>].geojson`,
 columns `hex_id, weight, percentage, dilution` (025/026b: share per km²
-of water; 026/026a: occupancy, time-mean occupancy probability, km⁻²) plus `origin_subbasin` /
+of water; 026/026a: mean particle density, km⁻²) plus `origin_subbasin` /
 `release_year` where faceted. GeoJSON over GeoTIFF because the hex
 tessellation is vector. 026's median-age export
 `026_medianage_<regime>_<season>_<member|unweighted>.geojson` adds
@@ -625,7 +627,8 @@ raises.
 
 Three views, each its own figure: the raw residence matrix (log, pooled
 over the window, ages `< max_age_days`, stem `_T<max_age_days>d`), the
-emission fraction `x / x.sum(axis=1)` per cumulative age horizon (half-open,
+row-normalised connectivity `x / x.sum(axis=1)` (the share of the origin's
+particle-time spent in each target) per cumulative age horizon (half-open,
 ages `< T` days, default 30/60/90/180 d), and the interannual mean of that
 fraction over the release years (min/max go to CSV). Both stores are cut to
 the same window: the 024c store is uncapped (220 d), 024g records its own
@@ -650,9 +653,9 @@ horizon as one two-line `fig.suptitle` (an axes title collides with it once
 the fixed-aspect matrix fills the page). The run context is plain language
 ("surface + Stokes drift, all seasons, survival-weighted"); run keys and
 member tags stay in filenames and prints, and the notebook's
-`REGIME_LABELS` / `SEASON_LABELS` dicts do the mapping at plot time. **Discrete log scale, `cmc.batlow`.** The emission views (fraction and
+`REGIME_LABELS` / `SEASON_LABELS` dicts do the mapping at plot time. **Discrete log scale, `cmc.batlow`.** The row-normalised views (share and
 interannual mean) share one fixed `BoundaryNorm` across horizons, regimes and
-members: `EMISSION_BOUNDS`, 15 classes at 1–2–5 per decade over 10⁻⁵–1 with
+members: `SHARE_BOUNDS`, 15 classes at 1–2–5 per decade over 10⁻⁵–1 with
 `extend="min"` for shares under the floor (a fraction is bounded by 1, and
 five decades below it the shares stop mattering; the thinnest cells reach
 ~1e-8 unweighted, ~1e-17 survival-weighted). Considered 10⁻⁴; rejected, it
@@ -669,14 +672,16 @@ cells (the survival-weighted `exp(−A)` tail reaches 1e-25 and would take ~70
 classes; 1–2–5 classes would take ~30 colours over ten decades), decade
 labels thinned to at most eight. Override: `cmap=cmc.batlow` (conda-forge
 `cmcrameri`) on every matrix, because connectivity must not share colours
-with the occupancy maps' turbo, and a multi-hue map with monotonic lightness
+with the density maps' turbo, and a multi-hue map with monotonic lightness
 gives more structure between neighbouring classes than viridis. Discrete
 rather than a continuous `LogNorm`: a cell's class reads off the colorbar,
 where a continuous gradient blurs neighbouring decades. Zeros are
 masked to NaN so empty cells render blank. Cell annotation
 with mean and min–max range is gated at `ANNOTATE_MAX_N = 12`; the axis is
 17 wide, so it is normally off and the range is read from
-`Exports/028/connectivity_<regime>_<season>_<member>_T<h>d_emission_fraction_by_year.csv`.
+`Exports/028/connectivity_<regime>_<season>_<member>_T<h>d_share_by_year.csv`.
+Colorbar label "share of particle-time" ("… (mean over years)" in view 3);
+figures `SubbasinConnectivity_{raw,share,interannual}_…`.
 
 ## Notebook 029 — Beaching maps (special case)
 
@@ -1124,11 +1129,11 @@ plus 024f survocc when weighted), ages `[0, max_age_days)`.
   035, so the line shows through). No ratio-1 reference line (authors): the
   y axis is not forced to include 1, so the ratio's own range fills the
   panel. The ratio is the answer; two absolute lines hide it in their gap.
-- **Map pair** at `map_horizon_days` — 026's percentage and occupancy
+- **Map pair** at `map_horizon_days` — 026's percentage and mean-particle-density
   rendering, one figure per view, the two regimes **side by side** (reference
   left) at the full 180 mm width under **one shared norm** and one horizontal
   colourbar below the pair (`aspect=40`, `pad=0.01`), so the same colour is
-  the same value in both; occupancy is released-normalised on the shared scale.
+  the same value in both; density is released-normalised on the shared scale.
   The height is a tall seed with the maps' vertical slack measured and cut
   once. The validation cell prints the particle-time the extent cuts off.
 
@@ -1138,17 +1143,17 @@ plus 024f survocc when weighted), ages `[0, max_age_days)`.
 ## Notebook 035 — Area time series (special case)
 
 [`035_AreaTimeSeries`](../notebooks/035_AreaTimeSeries.py) draws, on one age
-axis, 029's stranding curve and 026's area exports
+axis, 029's beaching curve and 026's area exports
 `Exports/026/026_areas_<regime>_<season>_<tag>.csv` for several regimes —
-"how much has stranded, and how much water holds the cloud, by T". CSV only,
+"how much has beached, and how much water holds the cloud, by T". CSV only,
 no parquet; it runs after 026 (every regime it draws) and 029
-(`Exports/029/stranded_curve_<regime>_<season>_<stranded_member>.csv`, one per regime); the `seasons` layout reads instead the per-year
-`stranded_curve_by_year_<regime>_<season>_<stranded_member>.csv`).
+(`Exports/029/stranded_curve_<regime>_<season>_<beaching_member>.csv`, one per regime); the `seasons` layout reads instead the per-year
+`stranded_curve_by_year_<regime>_<season>_<beaching_member>.csv`).
 
 | parameter | default | |
 |---|---|---|
-| `regimes_csv`, `tags_csv` | `surface_stokes,bottom,bottom_ub49`, the production member for each | one 026 weighting tag per regime, position by position (D3) |
-| `stranded_member` | `<production member>` | the 029 member whose per-regime stranding curves are panel (a); a regime's missing curve is printed and left out |
+| `regimes_csv`, `tags_csv` | `surface_stokes,bottom_ub49`, the production member for each | one 026 weighting tag per regime, position by position (D3) |
+| `beaching_member` | `<production member>` | the 029 member whose per-regime beaching curves (029's `stranded_curve_*` exports) are panel (a); a regime's missing curve is printed and left out |
 | `season` | `ALL` | one release season per figure |
 | `layout` | `regimes` | `regimes`: the figure below for `season`; `seasons`: the season figure (`season` ignored) |
 | `area_quantile` | 0.9 | must be a `q` the CSV holds, else it raises |
@@ -1156,17 +1161,17 @@ no parquet; it runs after 026 (every regime it draws) and 029
 | `hex_radius` | 6000 | labels the figure only; the CSV names carry no radius |
 
 - **Two panels stacked** on one shared x axis "age / horizon T (d)", 180 mm ×
-  120 mm: (a) stranded % of released, (b) √area holding `q` (km, left axis;
+  120 mm: (a) beached % of released, (b) √area holding `q` (km, left axis;
   lines and bands drawn in √area) with the area on a right-hand
-  `secondary_yaxis` (`L²/10³`, inverse clipped at 0). Stranding
+  `secondary_yaxis` (`L²/10³`, inverse clipped at 0). Beaching
   is cumulative by age as the area is by horizon (ages in `[0, T)`, every
   age-bin edge), so the panels share the axis. y from zero so regimes compare
   as ratios, top 20 % above the highest band for labels and the panel letter.
   Panel letters (a), (b) sit inside the panels, top right. No title; one
   default legend in panel (a), upper left (`REGIME_LABELS`), names the
   regimes for both panels. Considered inline text labels at the first
-  horizon; rejected, with three regimes the lines start together there and the
-  labels collided. The weighting, the season and the band go in the caption.
+  horizon; rejected, the lines start together there and the labels
+  collided. The weighting, the season and the band go in the caption.
 - **√area primary, area secondary** (an override of the one-quantity-per-axis
   default): √area is a length scale that grows near-linearly with T, so its
   curves and bands read on a linear axis; the area is still read off the same
@@ -1175,20 +1180,23 @@ no parquet; it runs after 026 (every regime it draws) and 029
   the top: ticks are walked up from 0 and one closer than 1.2 tick-label
   heights to the last kept is dropped. Considered separate area and √area
   panels; rejected, the two carry the same information (one panel fewer).
-- **One colour per regime** from the default cycle, indexed by its position
-  in `regimes_csv` so a regime keeps its colour when another is missing (the
-  stranding curve takes its regime's colour); the pooled value is a line with
+- **One colour per regime** from the default cycle at a fixed index per
+  regime (`REGIME_CYCLE_INDEX`: surface_stokes C0, bottom C1, bottom_ub49 C2,
+  surface C3), so a regime keeps its colour whichever subset is drawn or
+  missing (the beaching curve takes its regime's colour); the pooled value is a line with
   markers (one per exported horizon), the per-release-year min–max a band in
   the same colour at `alpha=0.3`. The pooled area can sit outside the band: it
   ranks the summed weights, which spread over more hexes than any one year's.
 - **Season figure** (`layout = "seasons"`,
   `Figures/035/AreaTimeSeries_seasons_r<radius>m.png`, 180 × 240 mm): two
-  stacked panels, (a) stranded % against age, (b) √area holding `q` against
+  stacked panels, (a) beached % against age, (b) √area holding `q` against
   horizon, at the `checkpoints_csv` ages (10, 30, 60, 90, 120, 150, 180 d) on a
   categorical x axis. One `seaborn.swarmplot` per checkpoint holds every
   point (no dodge): one per regime × release season × release year, (a) from
   029's `stranded_curve_by_year_<regime>_<season>_<member>.csv`, (b) from 026's
-  per-year rows (`scope` ≠ `pooled`); 3 × 4 × 9 = 108 points per swarm.
+  per-year rows (`scope` ≠ `pooled`); 2 regimes × 4 × 9 = 72 points per
+  swarm. The min–max (and count) over season × year per regime and
+  checkpoint is printed for both panels.
   Colour = regime (default cycle, as above). Considered lines per season
   (one row per regime); rejected, they show only the pooled value, the swarm
   shows the interannual spread of every season in two panels. Considered a
@@ -1207,8 +1215,8 @@ no parquet; it runs after 026 (every regime it draws) and 029
   high (near the A4-float cap) to give the swarms room. `warn_thresh=0`, and
   the points seaborn cannot place (put at the swarm's edge) are counted per
   swarm and printed. At 240 mm, 8 swarms have unplaced points, worst the 10 d
-  stranding swarm (38.9 %): 72 of its 108 points (bottom and bed-friction
-  regimes) lie within a few % of zero. Considered taller pages, a log or
+  beaching swarm (27.8 %): its 36 bed-friction points lie within a few % of
+  zero. Considered taller pages, a log or
   broken axis, dropping 10 d, or markers below 4.5 pt; rejected, height
   barely helps (still 22 % unplaced at 400 mm) and the others lose the zero
   baseline, the first checkpoint, or print legibility; edge pile-up accepted
@@ -1218,7 +1226,7 @@ no parquet; it runs after 026 (every regime it draws) and 029
   squeeze into the top half), top at the next 50 km above the maximum.
 - **Missing export** — a regime whose area CSV is absent is printed as
   `MISSING:` and left out (a one-regime interim still draws); no area CSV at
-  all raises, and so does a missing stranding curve (panel (a) would
+  all raises, and so does a missing beaching curve (panel (a) would
   otherwise silently vanish under the two-panel name).
 - A computed table of the plotted values is printed; no export of its own.
 
@@ -1279,41 +1287,67 @@ right-hand panel on its own at the full page width.
 ## Notebook 037 — Median-age grid
 
 [`037_MedianAgeGrid`](../notebooks/037_MedianAgeGrid.py)
-(`scripts/037_MedianAgeGrid_job.sh [season]`): median particle age per hex
-in a grid, columns "with stranding" (024f member) | "without stranding"
-(unweighted), one row per regime of `rows_csv`, at most two rows so a figure
-fits one page; the job script draws "surface_stokes,bottom" and
-"bottom_ub49". Reads only 026's `Exports/026/026_medianage_<regime>_<season>_<tag>.geojson`
+(`scripts/037_MedianAgeGrid_job.sh [season] [hex_radius] [member]`): median
+particle age per hex for the regimes of `regimes_csv` (at most two, so a
+figure fits one page), layout by `weightings`:
+
+| `weightings` | layout | job-script figures |
+|---|---|---|
+| `both` | one row per regime, columns "with stranding" (024f member) \| "without stranding" (unweighted), regime as row label | `surface_stokes,bottom`; `bottom_ub49` |
+| `weighted` | with stranding only, one row, one panel per regime, titled regime + weighting | `surface_stokes,bottom_ub49` |
+
+Reads only 026's `Exports/026/026_medianage_<regime>_<season>_<tag>.geojson`
 (mapped hexes only), so classes, mask and backdrop are 026's; one shared
-colorbar; `Figures/037/MedianAgeGrid_<rows>_<season>_r<radius>m.png`.
+colorbar; `Figures/037/MedianAgeGrid_<regimes>_<season>_r<radius>m_<weightings>.png`.
+Considered a list of weighting tags as columns; rejected, weighted-only with
+regimes as rows would stack full-width maps two pages tall.
 Prints hexes mapped and the weight-weighted median of hex medians per panel.
 Considered a multi-member mode in 026; rejected, a per-run notebook would
 then read other runs' outputs. Run after 026 for both weightings.
 
-## Notebook 038 — Emission-fraction grid
+## Notebook 038 — Connectivity-matrix grid
 
-[`038_EmissionGrid`](../notebooks/038_EmissionGrid.py)
-(`scripts/038_EmissionGrid_job.sh <regime> [season] [member]`): one 2×2
-figure per regime, columns with | without stranding (024g member with the
-stranded column | unweighted), rows age < 30 d | < 180 d, from 028's
-`Exports/028/connectivity_<regime>_<season>_<tag>_T<h>d_emission_fraction.csv`;
-`Figures/038/EmissionGrid_<regime>_<season>.png`. 028's rendering (codes
-west→east, batlow 1–2–5 classes 1e-5–1, stranded column after a gap with
-whole-% labels), plus: width ratios 19:17 so cells stay square (~4.2 mm)
+[`038_ConnectivityMatrixGrid`](../notebooks/038_ConnectivityMatrixGrid.py)
+(`scripts/038_ConnectivityMatrixGrid_job.sh [regimes_csv] [season] [member] [weighting]`):
+one figure of 028's row-normalised connectivity matrix (share of the
+origin's particle-time spent in each target), columns = every regime of
+`regimes_csv` × the weightings `weighting` selects (`with_beaching`: the
+024g member with the beached column; `without_beaching`: unweighted;
+`both`: with | without), rows age < 30 d | < 180 d, from 028's
+`Exports/028/connectivity_<regime>_<season>_<tag>_T<h>d_share.csv`;
+`Figures/038/ConnectivityMatrixGrid_<regimes joined by _>_<weighting>_<season>.png`.
+
+| parameter | default | |
+|---|---|---|
+| `regimes_csv` | `surface_stokes,bottom_ub49` | one column group per regime, left to right |
+| `weighting` | `with_beaching` | `with_beaching`, `without_beaching` or `both` |
+| `season`, `horizons_csv`, `member` | `ALL`, `30,180`, production member | |
+
+The default is the paper figure: S | F side by side, both with beaching;
+regimes as columns so the two regimes compare cell by cell along a row at
+the same horizon, and the horizons stack as rows on the shared target axis.
+`bottom` with `both` gives the per-regime with | without 2×2. Suptitle
+"connectivity matrix" plus what every column shares (the weighting, or the
+regime); column titles name what varies. 028's rendering (codes west→east,
+batlow 1–2–5 classes 1e-5–1, beached column after a gap with whole-%
+labels; 028's export names that target `stranded`), plus: width ratios
+follow each column's cell count so cells stay square (~4.0 mm for S | F)
 and rows align; origin codes on the left column, target codes vertical on
-the bottom row only; "str. %" as a vertical tick under the stranded column
-(above the matrix it lifted one column title out of line; the full
-"stranded (%)" pushed the bottom row's aligned axis labels down and left a
-blank band); a "0" cell label is a stranded share < 0.5 %; one colorbar
+the bottom row only; "beached %" as a vertical tick under each beached
+column (above the matrix it lifted one column title out of line); a "0"
+cell label is a beached share < 0.5 %; colorbar "share of particle-time"
 with `pad=0.01` (the default left an ~8 mm blank band above it); default
-font sizes. Run after 028 for both tags.
+font sizes. Closure printout: per regime × horizon × tag, the beached-share
+range, that every origin's row sums to 1 (max deviation printed), and the
+self-retention range. Run after 028 for every regime and tag drawn.
 
 ## Notebook 039 — Trajectory overview (special case)
 
 [`039_TrajectoryOverview`](../notebooks/039_TrajectoryOverview.py)
 (`scripts/039_TrajectoryOverview_job.sh [regimes_csv] [n_tracks]`): an
-illustration of the run setup, `n_tracks` (3 000) full hourly tracks per
-regime, release to `max_age_days` (180 d), overlaid on one map with the
+illustration of the run setup, `n_tracks` (3 000) hourly tracks per
+regime, each cut at a sampled beaching time (dot) or else run to
+`max_age_days` (180 d), overlaid on one map with the
 model coastline and 006's subbasin borders (026's extent and strokes), one
 default-cycle colour per regime (C0, C1, ... in `regimes_csv` order, which
 is also the draw order: first at the bottom); default
@@ -1325,13 +1359,34 @@ is also the draw order: first at the bottom); default
   trajectory index: 010 seeds cell-major in a fixed cell order, so index `i`
   is the same release cell in every regime, but the within-cell position is
   each run's own draw — matched on cell, not on start point. A pair is
-  eligible when it is a real drifter (`land_seed == 0`) in every regime;
-  `release_years` 2016–2024. No stranding: tracks run their full length.
+  eligible when its index is in the 024d beaching-forcing sidecar of every
+  regime (the sidecar's `trajectory` coordinate: real drifters,
+  `land_seed == 0` with a finite release position, the set every beaching
+  store counts); release dates need a trajectory zarr and a sidecar in every
+  regime. `release_years` 2016–2024.
+- **Beaching cut.** Each track ends at a beaching time `T*` drawn by
+  inverse-transform sampling from its own survival `W(h) = exp(−A(h))`
+  under the rate-model `member` (production
+  `step_wc0p1_ts3_tcinf_tf1_tw0_b750`, the same criterion for both regimes,
+  [beaching.md](beaching.md)): `u ~ U(0, 1)` per track and regime,
+  `T* = first h with W(h) < u`, so `P(T* > h) = W(h)`. `A` is rebuilt from
+  the sidecar's `w_on`/`dist`/`ff` rows (`searchsorted` of the picked
+  indices in the sidecar `trajectory` coordinate) with 024e's exponent and
+  member tag copied verbatim; tracks with `W ≥ u` over `[0, 180 d)` run to
+  180 d. Validated per regime on the first picked date: whole-sidecar
+  residual `Σ W(180 d)` per `release_hex` against the 024e partition (and
+  its attrs against 039's rate parameters). Prints cut share vs the
+  expected `mean(1 − W(180 d))` and 029's pooled beached % at 180 d.
+- **Override: beaching dots**, regime colour with a 0.15 pt black edge,
+  `markersize` 1.5 pt, drawn above tracks, coastline and rings: the
+  dark edge separates a dot from its own regime's tracks and from the
+  coastline it sits on, and on top nothing hides the lower regime's dots.
 - **Cluster sampling.** The zarrs are chunked 10 000 trajectories, so a
   scattered pick reads whole chunks. Per release date one chunk is drawn with
   probability proportional to its eligible count, then `n_tracks` pairs
-  uniformly from the eligible pairs of the drawn chunks (one RNG, `seed`).
-  Counts per year and season are printed.
+  uniformly from the eligible pairs of the drawn chunks, then the beaching
+  `u` (one RNG, `seed` = 20261208, printed). Counts per year and season are
+  printed.
 - **3 000 tracks, not 10 000.** At 10 000 the surface cloud saturates to a
   solid fill and single tracks no longer read; 3 000 keeps the line texture.
 - **Override: `line_lw` 0.12 pt, `line_alpha` 0.7.** 0.12 pt is one pixel at
@@ -1341,8 +1396,41 @@ is also the draw order: first at the bottom); default
   rejected, sub-pixel lines draw as antialiasing haze.
 - **Override: 600 dpi** (the only 025–039 figure not at 300 dpi). At 300 dpi
   one pixel is 0.24 pt, so 0.12 pt lines would again be sub-pixel haze.
-- Legend upper left, regime labels; no ticks (plain lon/lat axes, 026's
-  aspect).
+- Legend upper left: one line and one "beached (<regime>)" dot entry per
+  regime; no ticks (plain lon/lat axes, 026's aspect).
+
+## Notebook 040 — Chain grid (special case)
+
+[`040_ChainGrid`](../notebooks/040_ChainGrid.py)
+(`scripts/040_ChainGrid_job.sh [season] [hex_radius] [member] [horizon_days]`):
+mean particle density (code `dilution`) at one horizon (180 d) along two
+chains of model choices, one figure per chain, one row, one panel per step:
+
+| figure | panels, left to right |
+|---|---|
+| `_friction` | `bottom` unweighted → `bottom_ub49` unweighted → `bottom_ub49` with stranding (`member`) |
+| `_stranding` | `surface_stokes` unweighted → `surface_stokes` with stranding (`member`) |
+
+Reads only 026's `Exports/026/026_<regime>_<season>_<member|unweighted>_T<h>d.geojson`,
+so scale, mask and backdrop are 026's: `BoundaryNorm` on
+`dilution_floor`–`dilution_top` (1e-9–1e-3 km⁻², parameters that must match
+026's) at two classes per decade, turbo, `extend="both"`, NaN `dilution`
+(zero-water and sliver hexes) undrawn, every other hex drawn (below the floor
+in the under colour). One colorbar per figure; panel titles name regime and
+weighting. `Figures/040/ChainGrid_<season>_T<h>d_r<radius>m_<member>_{friction,stranding}.png`,
+180 mm × 300 dpi, 026's `fit_height` layout (fixed page width, so no
+`bbox_inches="tight"` crop). Each figure spans the page, so the two-panel
+stranding maps are wider than the three-panel friction ones; the shared
+scale is what compares. Prints per panel the weight share below the floor,
+above the top and undrawn, and the maximum density.
+
+- Considered one 2 × 3 grid with the surface row's friction slot empty;
+  rejected, the paper cites the two chains separately.
+- No Σ-weight ratio between panels: bottom and bottom_ub49 need not hold the
+  same releases, and the export carries neither released total nor water
+  area. Density is per released particle-time, so the colours compare.
+- Run after 026 at `member` and unweighted for all three regimes; off the
+  consumer matrix (work-list line `040 - <season> <member>`).
 
 ## Cross-references
 
