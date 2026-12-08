@@ -41,8 +41,8 @@
 # source". Every occupancy map (code: `dilution`) — the per-origin grids and
 # the overview figures (one per `overview_horizons_days_csv` horizon, every
 # origin's occupancy map on one page) — draws through the fixed log scale shared
-# with 026 and 034, so a colour is the same time-mean occupancy
-# probability (km⁻²) of *that origin's* released particles in every panel.
+# with 026 and 034, so a colour is the same mean particle
+# density (km⁻²) of *that origin's* released particles in every panel.
 #
 # A horizon `T` is **cumulative**: every `age_bin` whose window starts
 # before `T`, i.e. elapsed time in `[0, T)`. The map is therefore the
@@ -54,9 +54,9 @@
 # - `percentage` — 100 · weight(hex) / Σ weight, normalised **per horizon**
 #   over the origin's particle-time still mapped (the shape of the cloud
 #   present). Linear colour scale, one per figure.
-# - occupancy (`dilution`) — weight(hex) / the origin's released particle-time over
+# - mean particle density (`dilution`) — weight(hex) / the origin's released particle-time over
 #   `[0, T)` (`N_released · T`) / water area (km², `water_area_m2` from the
-#   024a key), labelled **time-mean occupancy probability** (km⁻²): the
+#   024a key), labelled **mean particle density** (km⁻²): the
 #   probability that one of the origin's released particles, observed at a
 #   random moment of its first `T` days, is adrift (not stranded) in that km². A transfer
 #   function — times the origin's released biomass it
@@ -245,7 +245,7 @@ decade_format = FuncFormatter(
     if np.isclose(np.log10(x), round(np.log10(x))) else ""
 )
 print(
-    f"dilution scale: {dilution_floor:g}–{dilution_top:g} km⁻² time-mean occupancy probability, "
+    f"dilution scale: {dilution_floor:g}–{dilution_top:g} km⁻² mean particle density, "
     f"{dilution_cmap.N} classes"
 )
 
@@ -517,7 +517,7 @@ def released_of(code, h):
 
 COLUMN_LABEL = {
     "percentage": "share of particle-time (%)",
-    "dilution": "time-mean occupancy probability (km⁻²)",
+    "dilution": "mean particle density (km⁻²)",
 }
 
 # %% [markdown]
@@ -798,8 +798,8 @@ for code in origin_codes:
 # ordered geographically from the entrance (Kattegat) to the north-east.
 # Each panel is still normalised over its own origin's releases, and every
 # panel draws through the fixed log scale under a single colorbar for
-# the whole figure, so a colour means the same time-mean occupancy
-# probability (km⁻²) of an origin's released particles in every panel — and in every other occupancy figure
+# the whole figure, so a colour means the same mean particle
+# density (km⁻²) of an origin's released particles in every panel — and in every other occupancy figure
 # — and a compact cloud reads directly against a spread-out one. Hexes below
 # `dilution_floor` take the under colour; the share of each origin's weight
 # they hold is printed.

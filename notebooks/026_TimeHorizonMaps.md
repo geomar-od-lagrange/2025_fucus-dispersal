@@ -42,9 +42,9 @@ Two views per horizon:
 - `percentage` — 100 · weight(hex) / Σ weight, normalised **per horizon**
   over the particle-time still mapped, so each panel shows the shape of
   the cloud present. Linear colour scale, one per figure.
-- occupancy (code: `dilution`) — weight(hex) / released particle-time /
-  water area (km², `water_area_m2` from the 024a key), labelled **time-mean
-  occupancy probability** (km⁻²): the **released** particle-time over `[0, T)` is
+- mean particle density (code: `dilution`) — weight(hex) /
+  released particle-time / water area (km², `water_area_m2` from the 024a
+  key), labelled **mean particle density** (km⁻²): the **released** particle-time over `[0, T)` is
   `N_released · T`, so the value is the probability that a released
   particle, observed at a random moment of its first `T` days, is adrift
   (not stranded) in that km² of water. A transfer function — multiplied by a site's released biomass it gives
@@ -227,7 +227,7 @@ decade_format = FuncFormatter(
     if np.isclose(np.log10(x), round(np.log10(x))) else ""
 )
 print(
-    f"dilution scale: {dilution_floor:g}–{dilution_top:g} km⁻² time-mean occupancy probability, "
+    f"dilution scale: {dilution_floor:g}–{dilution_top:g} km⁻² mean particle density, "
     f"{dilution_cmap.N} classes"
 )
 
@@ -443,7 +443,7 @@ def to_hex_gdf(binned_df, key_df, released):
 
 COLUMN_LABEL = {
     "percentage": "share of particle-time (%)",
-    "dilution": "time-mean occupancy probability (km⁻²)",
+    "dilution": "mean particle density (km⁻²)",
 }
 ```
 

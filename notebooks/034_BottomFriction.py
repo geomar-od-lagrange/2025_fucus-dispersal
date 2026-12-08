@@ -485,10 +485,10 @@ plt.show()
 # # Map pair at one horizon
 #
 # 026's rendering, notebook-local: `percentage` is the share of the regime's
-# particle-time present in `[0, map_horizon_days)`, occupancy (`dilution`) the hex's
+# particle-time present in `[0, map_horizon_days)`, mean particle density (`dilution`) the hex's
 # particle-time as a fraction of the regime's released particle-time over
-# the same ages (`N_released · T`) per km² of hex water area — the time-mean
-# occupancy probability (km⁻²) of a released particle: the probability
+# the same ages (`N_released · T`) per km² of hex water area — the mean
+# particle density (km⁻²) of a released particle: the probability
 # that it is adrift (not stranded) in that km² at a random moment of its
 # first `T` days. The two regimes
 # sit side by side (reference left) at the full page width, under one colour
@@ -527,7 +527,7 @@ def to_hex_gdf(counts_df, key_df, released):
 
 COLUMN_LABEL = {
     "percentage": "share of particle-time (%)",
-    "dilution": "time-mean occupancy probability (km⁻²)",
+    "dilution": "mean particle density (km⁻²)",
 }
 
 if any((extent_lon_min, extent_lon_max, extent_lat_min, extent_lat_max)):
