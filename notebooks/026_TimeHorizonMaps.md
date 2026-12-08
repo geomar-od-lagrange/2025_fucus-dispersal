@@ -252,11 +252,10 @@ age window are pushed into the parquet read as filters; the doy set is
 built per partition year so the month↔doy mapping is leap-correct, and a
 monthly survocc partition outside the season is not opened at all.
 
-Sentinels: `target_hex = -1` (no in-key position — the drifter left the
-BSH domain) in both stores, plus `release_hex = -1` (land-seeded
-particles) in the counts store; 024f holds water-seeded drifters only.
-Those rows carry no geometry and are excluded from the maps — numerator
-*and* normalisation denominator — and their share is reported.
+Sentinel: `target_hex = -1` (no in-key position — the drifter left the
+BSH domain). Both stores hold water-seeded drifters only. Those rows carry
+no geometry and are excluded from the maps — numerator *and*
+normalisation denominator — and their share is reported.
 
 ```python
 key_path = store_root / f"HexAgg_key_r{hex_radius}m.parquet"
@@ -311,7 +310,7 @@ weight_sentinel = 0.0
 # Released particle-time per age bin: every released water-seeded drifter
 # contributes one sample per output step to age bin 0, sentinel rows
 # included (024f's exact denominator, docs/survival_occupancy.md; the counts
-# store holds the same identity over `release_hex ≥ 0`). Horizon T then
+# store holds the same identity). Horizon T then
 # releases this times T / age_bin_days.
 released_per_bin = 0.0
 for f, year, month in partitions:
@@ -325,16 +324,13 @@ for f, year, month in partitions:
         store_attrs.append(df.attrs)
         released_per_bin += float(df.loc[df["age_bin"] == 0, "occ"].sum())
         df = df.drop(columns="occ").rename(columns={"surv": "weight"})
-        sentinel = df["target_hex"] < 0
     else:
         df = pd.read_parquet(
-            f, columns=["release_hex", "target_hex", "age_bin", "n_obs"], filters=filters
+            f, columns=["target_hex", "age_bin", "n_obs"], filters=filters
         )
-        released_per_bin += float(
-            df.loc[(df["age_bin"] == 0) & (df["release_hex"] >= 0), "n_obs"].sum()
-        )
+        released_per_bin += float(df.loc[df["age_bin"] == 0, "n_obs"].sum())
         df = df.rename(columns={"n_obs": "weight"})
-        sentinel = (df["release_hex"] < 0) | (df["target_hex"] < 0)
+    sentinel = df["target_hex"] < 0
     weight_raw += float(df["weight"].sum())
     weight_sentinel += float(df.loc[sentinel, "weight"].sum())
     parts.append(

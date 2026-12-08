@@ -44,12 +44,11 @@
 # with `np.bincount` over the dense `(origin, target, age_bin)` index.
 # Partitioned per `(regime, year, month, member)`; `028` pools.
 #
-# **Population caveat.** The sidecar holds water-seeded ("real") drifters
-# only — 024d drops 010's `land_seed` particles. `024`/`024c`
-# instead keep land-seeded particles as `-1` sentinel rows. So a survconn
-# partition and the matching 024c partition do **not** describe the same
-# particle set; `n_obs` here is the unweighted count over the real drifters
-# alone, which is why it is emitted rather than read back from 024c.
+# **Population.** The sidecar holds water-seeded ("real") drifters only —
+# 024d drops 010's `land_seed` particles, as 024 does — so a survconn
+# partition and the matching 024c partition describe the same particle set.
+# `n_obs` is the unweighted count over those drifters, emitted next to
+# `w_obs` so 028 compares weighted and unweighted from one store.
 
 # %%
 import os
@@ -176,7 +175,7 @@ print(f"survconn → {survconn_path}")
 # # Hex → subbasin lookup
 #
 # Same sentinel convention as `024c`: two unnamed states fold to the single
-# id `-1` — hexes absent from the key (land-seed / NaN, `hex = -1` in the
+# id `-1` — hexes absent from the key (no position, `hex = -1` in the
 # sidecar) and in-key hexes outside every named polygon
 # (`helcom_subbasin == -1`, the `_outside` category). The bincount needs a
 # contiguous index, so the subbasin ids are mapped to `0..n_sub-1` with the

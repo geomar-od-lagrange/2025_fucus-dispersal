@@ -162,7 +162,7 @@ print(f"subbasin borders: {len(basin_borders)} subbasin pairs (006)")
 **cell-major**: trajectory `i` belongs to cell `i // particles_per_cell` in
 the release-cell file's row order. A particle is land-seeded when its
 release position lies in a land cell of the regime's 005 land set; `010`
-records that per trajectory as `land_seed` (`024`'s `release_hex = -1`).
+records that per trajectory as `land_seed`; no store downstream holds them.
 One value per trajectory, so a regime-year of zarrs costs seconds.
 
 ```python

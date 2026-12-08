@@ -291,11 +291,10 @@ parquet read as filters; the doy set is built per partition year so the
 month↔doy mapping is leap-correct, and a monthly survocc partition outside
 the season is not opened at all. The release year comes from the filename.
 
-Sentinels: `target_hex = -1` (no in-key position — the drifter left the
-BSH domain) in both stores, plus `release_hex = -1` (land-seeded
-particles) in the counts store; 024f holds water-seeded drifters only.
-Those rows carry no geometry and are excluded from the maps — numerator
-*and* normalisation denominator — and their share is reported.
+Sentinel: `target_hex = -1` (no in-key position — the drifter left the
+BSH domain). Both stores hold water-seeded drifters only. Those rows carry
+no geometry and are excluded from the maps — numerator *and*
+normalisation denominator — and their share is reported.
 
 ```python
 key_path = store_root / f"HexAgg_key_r{hex_radius}m.parquet"
@@ -353,7 +352,7 @@ store_attrs = []
 # Released particle-time per age bin and origin: every released water-seeded
 # drifter contributes one sample per output step to age bin 0, sentinel rows
 # included (024f's exact denominator, docs/survival_occupancy.md; the counts
-# store holds the same identity over `release_hex ≥ 0`). Horizon T releases
+# store holds the same identity). Horizon T releases
 # this times T / age_bin_days.
 released_per_bin = {}
 pooled_years = set()
@@ -373,28 +372,22 @@ for f, year, month in partitions:
         store_attrs.append(df.attrs)
         released_bin0 = df[df["age_bin"] == 0].groupby("origin_subbasin")["occ"].sum()
         df = df.drop(columns="occ").rename(columns={"surv": "weight"})
-        sentinel = df["target_hex"] < 0
     else:
         df = pd.read_parquet(
             f, columns=["release_hex", "target_hex", "age_bin", "n_obs"], filters=filters
         )
-        bin0 = df[(df["age_bin"] == 0) & (df["release_hex"] >= 0)]
-        released_bin0 = bin0.groupby(
-            subbasin_of_hex.reindex(bin0["release_hex"].to_numpy()).fillna(-1).astype("int64")
-            .to_numpy()
-        )["n_obs"].sum()
+        df["origin_subbasin"] = (
+            subbasin_of_hex.reindex(df["release_hex"].to_numpy())
+            .fillna(-1).astype("int64").to_numpy()
+        )
+        released_bin0 = df[df["age_bin"] == 0].groupby("origin_subbasin")["n_obs"].sum()
         df = df.rename(columns={"n_obs": "weight"})
-        sentinel = (df["release_hex"] < 0) | (df["target_hex"] < 0)
+    sentinel = df["target_hex"] < 0
     for code, n in released_bin0.items():
         released_per_bin[int(code)] = released_per_bin.get(int(code), 0.0) + float(n)
     weight_raw += float(df["weight"].sum())
     weight_sentinel += float(df.loc[sentinel, "weight"].sum())
     df = df[~sentinel]
-    if not member:
-        df["origin_subbasin"] = (
-            subbasin_of_hex.reindex(df["release_hex"].to_numpy())
-            .fillna(-1).astype("int64").to_numpy()
-        )
     parts.append(
         df.groupby(["origin_subbasin", "age_bin", "target_hex"], as_index=False)["weight"].sum()
     )

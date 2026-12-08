@@ -304,12 +304,11 @@ if not years:
 # the parquet filter and reduced at once to per-`(age_bin, target_hex)`
 # sums, kept per release year for the interannual range.
 #
-# The `-1` sentinel in either hex column marks land-seeded particles and obs
+# Both stores hold water-seeded drifters only. `target_hex = -1` marks obs
 # that left the BSH domain; those rows carry no geometry and are dropped from
 # numerator and denominator alike. Released particle-time per age bin: every
-# released water-seeded drifter contributes one sample per output step to
-# age bin 0 (`release_hex ≥ 0`, sentinel targets included), the same
-# denominator as 026.
+# released drifter contributes one sample per output step to age bin 0
+# (sentinel targets included), the same denominator as 026.
 
 # %%
 counts = {}
@@ -321,13 +320,10 @@ for regime, parts in partitions.items():
         filters = [("release_doy", "in", common_doys[year]), ("age_bin", "<", n_age_bins)]
         if weighting == "unweighted":
             df = pd.read_parquet(
-                parts[year], columns=["release_hex", "target_hex", "age_bin", "n_obs"],
+                parts[year], columns=["target_hex", "age_bin", "n_obs"],
                 filters=filters,
             )
-            valid = (df["release_hex"] >= 0) & (df["target_hex"] >= 0)
-            released[year] = float(
-                df.loc[(df["age_bin"] == 0) & (df["release_hex"] >= 0), "n_obs"].sum()
-            )
+            released[year] = float(df.loc[df["age_bin"] == 0, "n_obs"].sum())
             df = df.rename(columns={"n_obs": "weight"})
             source = parts[year].name
         else:
@@ -344,12 +340,12 @@ for regime, parts in partitions.items():
                                  filters=filters) for f in files],
                 ignore_index=True,
             )
-            # 024f holds water-seeded drifters only; age-bin-0 `occ` is the
-            # released particle-time, sentinel targets included (as 026).
+            # Age-bin-0 `occ` is the released particle-time, sentinel targets
+            # included (as 026).
             released[year] = float(df.loc[df["age_bin"] == 0, "occ"].sum())
             df = df.drop(columns="occ").rename(columns={"surv": "weight"})
-            valid = df["target_hex"] >= 0
             source = f"{len(files)} survocc partitions of {regime} {year}"
+        valid = df["target_hex"] >= 0
         reduced.append(
             df[valid].groupby(["age_bin", "target_hex"], as_index=False)["weight"].sum()
             .assign(release_year=year)

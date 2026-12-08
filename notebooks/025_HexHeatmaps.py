@@ -227,12 +227,10 @@ print(f"key: {len(key):,} hexes")
 # from the key) — such releases stay in the basin-wide maps and are left
 # out of the per-origin panels.
 #
-# Sentinels: `target_hex = -1` (no in-key position — the drifter left the
-# BSH domain) in both stores, plus `release_hex = -1` (land-seeded
-# particles) in the counts store; 024f holds water-seeded drifters only.
-# Those rows carry no geometry and are excluded from the maps — from the
-# numerator *and* from the normalisation denominator — and accounted for
-# below.
+# Sentinel: `target_hex = -1` (no in-key position — the drifter left the
+# BSH domain). Both stores hold water-seeded drifters only. Those rows carry
+# no geometry and are excluded from the maps — from the numerator *and* from
+# the normalisation denominator — and accounted for below.
 
 # %%
 # The glob is loose and the regex selects: it pins exactly four year digits
@@ -295,11 +293,10 @@ for f, year, month in partitions:
         )
         store_attrs.append(df.attrs)
         df = df.rename(columns={"surv": "weight"})
-        sentinel = df["target_hex"] < 0
     else:
         df = pd.read_parquet(f, columns=["release_hex", "target_hex", "n_obs"], filters=filters)
         df = df.rename(columns={"n_obs": "weight"})
-        sentinel = (df["release_hex"] < 0) | (df["target_hex"] < 0)
+    sentinel = df["target_hex"] < 0
     weight_raw += float(df["weight"].sum())
     weight_sentinel += float(df.loc[sentinel, "weight"].sum())
     df = df[~sentinel]

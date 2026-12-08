@@ -24,12 +24,13 @@
 #
 # | `member` | store | value column | population |
 # |---|---|---|---|
-# | `""` | `024c` connectivity | `n_obs` | all particles (land seeds as `-1` rows) |
-# | rate-model tag | `024g` survconn | `w_obs` | real drifters only, weighted by `exp(−A)` |
+# | `""` | `024c` connectivity | `n_obs` | real drifters |
+# | rate-model tag | `024g` survconn | `w_obs` | real drifters, weighted by `exp(−A)` |
 #
-# The `024g` store also carries `n_obs` over *its* population, so the
-# weighted/unweighted comparison in the survival-weighted run is made on an
-# identical row set (see
+# Both stores hold water-seeded drifters only (land seeds never enter 024 or
+# 024d). The `024g` store also carries `n_obs`, so the weighted/unweighted
+# comparison in the survival-weighted run is made on an identical row set
+# (see
 # [hexbinning_and_connectivity.md](../docs/hexbinning_and_connectivity.md)).
 #
 # Three views:
@@ -58,7 +59,8 @@
 # unweighted raw matrix would cover different ages.
 #
 # Connectivity here is **residence** (particle-timesteps in the target
-# subbasin), not particle flux. Subbasin id `-1` = unnamed/outside and is
+# subbasin), not particle flux. Subbasin id `-1` = release or residence
+# outside every named subbasin, or (target only) no position; it is
 # excluded from every matrix (reported as a dropped fraction). Both axes run
 # west → east and carry three-letter subbasin codes (the key is 029's
 # where-beached map). No Dask cluster; parquet-only.
