@@ -26,8 +26,9 @@
 #      seasons), 037 (026 median-age exports), 038 (028 CSVs), 040 (026/029
 #      exports). afterok D.
 #   O  the paper's 026a overviews at horizons 90,180 for surface_stokes and
-#      bottom_ub49, survival-weighted, ALL. afterok D, so they do not race D's
-#      026a units on the same per-origin PNGs.
+#      bottom_ub49, survival-weighted, ALL; bottom_ub49 panels zoomed to the
+#      area reached (overview_zoom_margin_km 25). afterok D, so they do not
+#      race D's 026a units on the same per-origin PNGs.
 #   T  039 trajectory overview and 041 beaching time series: they read the
 #      024d sidecars and the 024e store, nothing from A or D. afterok every C.
 #   H  032 headline report, afterok D and E.
@@ -256,12 +257,16 @@ fi
 if ! skipped O; then
     for regime in surface_stokes bottom_ub49; do
         [[ " ${regimes} " == *" ${regime} "* ]] || continue
+        # Bottom clouds stay near their origin: zoom each overview panel to
+        # the area its particles reach (docs/visualisations.md, 026a).
+        zoom_km=0
+        [[ ${regime} == bottom* ]] && zoom_km=25
         submit "O 026a ${regime}" "${sb[@]}" \
             --job-name="${tag}-${regime}-026a-overview" \
             --output="${logroot}/land_seed_rerun/%x_%j.out" \
             $(dep_on "${d_id}") \
             scripts/026a_OriginSubbasinTimeHorizonMaps_job.sh \
-                "${regime}" ALL "${hex_radius}" "${member}" "90,180"
+                "${regime}" ALL "${hex_radius}" "${member}" "90,180" "${zoom_km}"
         add O "${id}" "${how}" "026a ${regime} ALL weighted, overview 90,180" "${d_id:+afterok:${d_id}}"
     done
 fi

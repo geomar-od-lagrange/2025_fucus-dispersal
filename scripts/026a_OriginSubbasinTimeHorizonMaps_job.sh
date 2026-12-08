@@ -23,13 +23,17 @@ set -euo pipefail
 # origin_subbasins_csv falls back to the notebook default (all named
 # subbasins that seed releases). The optional 5th argument sets
 # overview_horizons_days_csv (default 30,180, the notebook's); the paper's
-# overview figures are rendered with 90,180.
+# overview figures are rendered with 90,180. The optional 6th argument sets
+# overview_zoom_margin_km (default 0, every overview panel on the shared
+# extent; the paper's bottom overviews pass 25 to zoom each panel to the area
+# its particles reach, docs/visualisations.md).
 
 regime="${1:-surface_stokes}"
 season="${2:-ALL}"
 hex_radius="${3:-6000}"
 member="${4:-}"
 overview_horizons="${5:-30,180}"
+overview_zoom_margin_km="${6:-0}"
 repo_root=/gxfs_work/geomar/smomw122/2025_fucus-dispersal
 output_root=/gxfs_work/geomar/smomw122/2025_fucus_dispersal_outputs
 
@@ -47,6 +51,7 @@ pixi run papermill --cwd notebooks/ \
     -p hex_radius ${hex_radius} \
     -r member "${member}" \
     -r overview_horizons_days_csv "${overview_horizons}" \
+    -p overview_zoom_margin_km "${overview_zoom_margin_km}" \
     -k python
 
 # The job status must be papermill's, not the accounting tool's.

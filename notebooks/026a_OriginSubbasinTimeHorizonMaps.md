@@ -72,11 +72,13 @@ from pathlib import Path
 import geopandas as gpd
 import numpy as np
 import pandas as pd
+import shapely
 import xarray as xr
 import matplotlib.pyplot as plt
 from matplotlib.cm import ScalarMappable
 from matplotlib.colors import BoundaryNorm, Normalize
 from matplotlib.ticker import FuncFormatter
+from mpl_toolkits.axes_grid1.anchored_artists import AnchoredSizeBar
 from shapely.geometry import MultiLineString, box
 from shapely.ops import unary_union
 ```
@@ -151,6 +153,14 @@ extent_lat_max = 66.0
 # colour, grown outward by this many hex radii so the ring runs just outside
 # the origin's edge hexes instead of over them; 0 traces the edges.
 origin_ring_buffer_hex_radii = 0.25
+
+# Overview zoom (docs/visualisations.md, 026a "Overview"): 0 draws every
+# overview panel on the shared extent; > 0 crops each panel to the bounding
+# box of its hexes at or above `dilution_floor` and its origin ring, grown by
+# this margin (km), padded to the shared extent's aspect ratio, with a scale
+# bar. Set by the bottom regimes' overview runs, whose clouds stay near their
+# origin.
+overview_zoom_margin_km = 0.0
 ```
 
 # Parse parameters
@@ -668,18 +678,22 @@ def share_outside_extent(gdf):
     return 100 * gdf.loc[~inside, "weight"].sum() / gdf["weight"].sum()
 
 
-def hex_map(gdf, column, ax, norm, cmap=None, title=None, origin=None):
+def hex_map(gdf, column, ax, norm, cmap=None, title=None, origin=None, extent=None):
     """Draw one relative-density panel: hex polygons through ``norm`` and
     ``cmap`` (None: the default colormap), coastline, and the ring of the
-    ``origin`` subbasin (name; None: no ring),
+    ``origin`` subbasin (name; None: no ring), over ``extent``
+    (lon_min, lon_max, lat_min, lat_max; None: the shared extent),
     all on a plain (non-cartopy) lon/lat axis. Everything is already
     EPSG:4326, so no reprojection can push hexes and coastline out
     of register. An empty ``gdf`` skips the hex layer and still renders the
     backdrop, keeping the grid layout stable. The colorbar is the caller's
     (one per figure, ``shared_colorbar``)."""
+    lon_min, lon_max, lat_min, lat_max = extent or (
+        domain_lon_min, domain_lon_max, domain_lat_min, domain_lat_max
+    )
     # Only hexes touching the extent: off-extent patches still count in
     # constrained_layout's bounding box and push the title off the page.
-    gdf = gdf.cx[domain_lon_min:domain_lon_max, domain_lat_min:domain_lat_max]
+    gdf = gdf.cx[lon_min:lon_max, lat_min:lat_max]
     if not gdf.empty and gdf[column].notna().any():
         gdf.plot(
             ax=ax, column=column, norm=norm, cmap=cmap,
@@ -702,14 +716,12 @@ def hex_map(gdf, column, ax, norm, cmap=None, title=None, origin=None):
         origin_rings.loc[[origin]].plot(
             ax=ax, color="magenta", linewidth=origin_ring_lw, zorder=origin_ring_zorder
         )
-    ax.set_xlim(domain_lon_min, domain_lon_max)
-    ax.set_ylim(domain_lat_min, domain_lat_max)
+    ax.set_xlim(lon_min, lon_max)
+    ax.set_ylim(lat_min, lat_max)
     # Top anchor: while fit_height measures, any spare cell height falls under
     # the map, so the title above it keeps its place and the layout responds
     # linearly to the figure height.
-    ax.set_aspect(
-        1 / np.cos(np.radians(0.5 * (domain_lat_min + domain_lat_max))), anchor="N"
-    )
+    ax.set_aspect(1 / np.cos(np.radians(0.5 * (lat_min + lat_max))), anchor="N")
     ax.set_xticks([])
     ax.set_yticks([])
     if title is not None:
@@ -825,7 +837,12 @@ density (km⁻²) of an origin's released particles in every panel — and in ev
 `dilution_floor` take the under colour; the share of each origin's weight
 they hold is printed.
 
-Panels share the extent of every other map.
+Panels share the extent of every other map, unless
+`overview_zoom_margin_km` > 0: then each panel is cropped to the bounding
+box of its hexes at or above `dilution_floor` and its origin ring, grown by
+that margin, padded to the shared extent's aspect (so the grid stays
+regular), shifted inside the shared extent, and gets a scale bar in its
+emptier lower corner.
 
 ```python
 # West → east, south → north: entrance, western Baltic, Baltic Proper, gulfs,
@@ -841,6 +858,77 @@ overview_codes += [c for c in origin_codes if c not in overview_codes]
 overview_ncols = 4
 overview_nrows = int(np.ceil(len(overview_codes) / overview_ncols))
 
+KM_PER_DEG_LAT = 111.32
+
+
+def zoom_extent(gdf, origin, margin_km):
+    """(lon_min, lon_max, lat_min, lat_max) of the panel: the bounding box of
+    ``gdf``'s hexes at or above `dilution_floor` and the ``origin``'s ring
+    (name), grown by ``margin_km`` and padded symmetrically to the shared
+    extent's aspect, in the plot's frame (lon scaled by cos of the panel's
+    mid-latitude).
+    The box is shifted inside the shared extent; one that cannot fit is the
+    shared extent itself (which has that aspect)."""
+    lon_min, lat_min, lon_max, lat_max = pd.concat([
+        gdf.loc[gdf["dilution"] >= dilution_floor, "geometry"], origin_rings.loc[[origin]],
+    ]).total_bounds
+    coslat = np.cos(np.radians(0.5 * (lat_min + lat_max)))
+    half_h = 0.5 * (lat_max - lat_min) + margin_km / KM_PER_DEG_LAT
+    half_w = 0.5 * (lon_max - lon_min) + margin_km / (KM_PER_DEG_LAT * coslat)
+    lon_c, lat_c = 0.5 * (lon_min + lon_max), 0.5 * (lat_min + lat_max)
+    # Pad the short side; shifting changes the mid-latitude and so the
+    # lon scale, hence a few passes until the aspect holds.
+    for _ in range(5):
+        half_h = max(half_h, half_w * coslat / domain_aspect)
+        if 2 * half_h >= domain_lat_max - domain_lat_min:
+            return None
+        lat_c = np.clip(lat_c, domain_lat_min + half_h, domain_lat_max - half_h)
+        coslat = np.cos(np.radians(lat_c))
+        half_w = max(half_w, half_h * domain_aspect / coslat)
+        if abs(half_w * coslat / half_h - domain_aspect) < 1e-6:
+            break
+    if 2 * half_w >= domain_lon_max - domain_lon_min:
+        return None
+    lon_c = np.clip(lon_c, domain_lon_min + half_w, domain_lon_max - half_w)
+    return (lon_c - half_w, lon_c + half_w, lat_c - half_h, lat_c + half_h)
+
+
+def scale_bar(ax, extent, gdf):
+    """A 100 km bar (50 km on panels under 400 km wide), its length in
+    degrees of longitude at the bar's own latitude (6 % of the panel height
+    above its bottom; the plot frame is scaled at mid-latitude), in the emptier lower
+    corner: the corner box (35 % × 12 % of the panel) holding less drawn-hex
+    area plus coast and border length (buffered by 1 % of the panel width);
+    lower right on a tie."""
+    lon_min, lon_max, lat_min, lat_max = extent
+    width_km = (lon_max - lon_min) * KM_PER_DEG_LAT * np.cos(np.radians(0.5 * (lat_min + lat_max)))
+    length_km = 100 if width_km >= 400 else 50
+    bar_lat = lat_min + 0.06 * (lat_max - lat_min)
+    km_per_deg_lon = KM_PER_DEG_LAT * np.cos(np.radians(bar_lat))
+    corner_w, corner_h = 0.35 * (lon_max - lon_min), 0.12 * (lat_max - lat_min)
+    corners = {
+        "lower right": box(lon_max - corner_w, lat_min, lon_max, lat_min + corner_h),
+        "lower left": box(lon_min, lat_min, lon_min + corner_w, lat_min + corner_h),
+    }
+    hexes = gdf.loc[gdf["dilution"].notna(), "geometry"].to_numpy()
+    lines = np.concatenate([coast.to_numpy(), basin_borders.to_numpy()])
+    line_width = 0.01 * (lon_max - lon_min)
+
+    def clutter(corner):
+        return (
+            shapely.area(shapely.intersection(hexes, corner)).sum()
+            + shapely.area(shapely.buffer(shapely.intersection(lines, corner), line_width)).sum()
+        )
+
+    ax.add_artist(AnchoredSizeBar(
+        ax.transData, length_km / km_per_deg_lon, f"{length_km} km",
+        min(corners, key=lambda c: clutter(corners[c])),
+        # Override: no frame (the default white box hides hexes) and small
+        # label text, sized to a 45 mm panel.
+        frameon=False, fontproperties={"size": "small"},
+    ))
+
+
 for h in overview_horizons_days:
     gdfs = {
         code: to_hex_gdf(
@@ -849,12 +937,25 @@ for h in overview_horizons_days:
         )
         for code in overview_codes
     }
+    extents = {}
+    if overview_zoom_margin_km > 0:
+        for code in overview_codes:
+            extents[code] = zoom_extent(
+                gdfs[code], subbasin_id_to_name[code], overview_zoom_margin_km
+            )
+            print(f"  {h} d {subbasin_id_to_name[code]}: zoom to "
+                  + ("the shared extent (the reached area spans it)" if extents[code] is None
+                     else "lon {:.2f}–{:.2f}, lat {:.2f}–{:.2f}".format(*extents[code])))
     fig, axes = map_grid(overview_nrows, overview_ncols)
     for ax, code in zip(axes.flat, overview_codes):
         hex_map(
             gdfs[code], "dilution", ax, dilution_norm, cmap=dilution_cmap,
-            origin=subbasin_id_to_name[code],
+            origin=subbasin_id_to_name[code], extent=extents.get(code),
         )
+        if overview_zoom_margin_km > 0:
+            scale_bar(ax, extents[code] or (
+                domain_lon_min, domain_lon_max, domain_lat_min, domain_lat_max
+            ), gdfs[code])
         # Panel titles one step below the default size: at four maps per
         # 180 mm row the longest HELCOM names would run into the neighbours.
         ax.set_title(subbasin_id_to_name[code], fontsize="medium")

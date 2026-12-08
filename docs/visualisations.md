@@ -263,8 +263,10 @@ parameters (all 0 ⇒ the 024a key's full bounds): the authors want one zoom
 across all maps, so panels compare place for place. The key tiles the whole
 BSH domain, so each map notebook prints the share of its mapped weight on
 hexes (representative point) outside the extent, per figure or horizon, for
-the captions. Exceptions: 025's German-waters zoom, and the per-trajectory
-020/023 maps (5–32 °E, not on the manuscript path).
+the captions. Exceptions: 025's German-waters zoom, the bottom regimes' 026a
+overview panels (each zoomed to the area its particles reach, see "Notebook
+026a"), and the per-trajectory 020/023 maps (5–32 °E, not on the manuscript
+path).
 
 **Panel layout and colorbar placement.** Grids are `layout="constrained"`,
 each map's aspect fixed by its extent. The figure height is never estimated
@@ -542,9 +544,10 @@ name, panels in a hard-coded geographic order (Kattegat → The Quark),
 figure
 `OriginSubbasinOverview_<regime>_<season>_r<radius>m_<member|unweighted>_T<h>d_dilution.png`.
 Each panel is still normalised over its own origin and drawn on the shared
-density scale, hexes below the floor not drawn. Panels use the
-shared extent (the run prints each origin's share of drawn weight outside
-it, and the maximum). One figure-wide horizontal colorbar
+density scale, hexes below the floor in the colorbar's under colour. Panels use the
+shared extent unless `overview_zoom_margin_km` > 0 (Overview zoom below); the
+run prints each origin's share of drawn weight outside the shared extent, and
+the maximum. One figure-wide horizontal colorbar
 (`panchor=False`, `pad=0.01`). The per-origin
 `OriginSubbasinTimeHorizonMaps_*` figures (percentage and mean particle density, one
 figure each, a 2 × 2 horizon grid titled `origin: <name>`) use the same
@@ -554,6 +557,31 @@ default `large`); colorbar `pad=0.01` (the default 0.05 is a fraction of
 the whole grid's height, a blank band above the bar). The run also
 prints each origin's share on zero-water and sliver hexes (NaN density, not drawn),
 apart from the below-floor share.
+
+**Overview zoom** (`overview_zoom_margin_km`, default 0: every panel on the
+shared extent). Bottom particles stay near their origin, so on the shared
+extent a bottom panel is mostly blank; the bottom overviews (stage O of
+`scripts/submit_land_seed_rerun.sh`, 6th argument of the 026a job script)
+pass 25, the surface ones 0. Per panel, `zoom_extent`:
+
+| step | rule |
+|---|---|
+| box | bounding box of the hexes with density ≥ `dilution_floor` and the origin ring, in the plot frame (lon scaled by cos of the panel's mid-latitude) |
+| margin | `overview_zoom_margin_km` on every side |
+| aspect | padded symmetrically to the shared extent's aspect, so the 4 × 4 grid stays regular and matches the surface overview's panel shape |
+| shift | moved inside the shared extent; a box too large for it is the shared extent (printed) |
+
+The run prints each panel's extent. The printed weight outside the map is measured against the shared extent; a zoomed panel can only crop below-floor hexes, so its crop is at most the printed below-floor share. Each panel then has its own scale, so
+`scale_bar` adds an `AnchoredSizeBar`, 100 km (50 km on panels under 400 km
+wide; its length true at the bar's latitude), in the emptier lower corner: of the two corner boxes (35 % × 12 % of
+the panel), the one with less drawn-hex area plus coast and border length
+(buffered by 1 % of the panel width). Overrides: `frameon=False` (the default
+white box hides hexes), label `size="small"` (a 45 mm panel).
+Considered whole touched subbasins (the union of every key subbasin holding a
+hex ≥ the floor); rejected, stray hexes (1–3 hexes, < 0.01 % of particle-time)
+pull in big subbasins and panels reach 85 % of the Baltic. Considered a Baltic
+locator inset instead of the scale bar; rejected, at 45 mm it competes with
+the ring and the data.
 
 ## Notebook 026b — per origin subbasin and year (special case)
 
