@@ -278,6 +278,9 @@ def connectivity_one_sidecar(path, release_doy):
         sc.attrs["window_days"], max_age_days
     )
     assert sc.attrs["hex_radius"] == hex_radius, (sc.attrs["hex_radius"], hex_radius)
+    # 024d labels `hex` at the exact position (as 024); older sidecars snapped
+    # it to a raster cell centre and must be rebuilt.
+    assert sc.attrs.get("hex_labelling") == "position", (path, sc.attrs.get("hex_labelling"))
     assert sc.sizes["obs"] >= max_age_days * 24, (
         sc.sizes["obs"], max_age_days * 24
     )
