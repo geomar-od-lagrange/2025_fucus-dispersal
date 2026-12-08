@@ -88,6 +88,11 @@ lat_max = 66.0
 # Subbasin borders: width (pt) and zorder, as every map.
 basin_border_lw = 1.1
 basin_border_zorder = 3.5
+# Release-site rings, as Fig 1 (033): hollow magenta circles, one per
+# REDLIST release cell; rationale in docs/visualisations.md (033).
+release_marker_color = "magenta"
+release_marker_size = 2.5
+release_marker_lw = 0.4
 ```
 
 ```python
@@ -241,6 +246,10 @@ coast = (
 basin_borders = gpd.read_file(
     output_root / "SubbasinBorders" / "subbasin_borders.geojson"
 ).geometry.clip(extent_box)
+release_pt = gpd.read_file(
+    data_root / "helcom_fucus_redlist" / "fucus_release_points.geojson"
+).representative_point()
+print(f"release cells: {len(release_pt):,}")
 ```
 
 # Figure
@@ -258,6 +267,13 @@ for i, r in enumerate(regimes):
 # Override: mid-grey borders under the black coastline (026 rationale)
 basin_borders.plot(ax=ax, color="0.5", linewidth=basin_border_lw, zorder=basin_border_zorder)
 coast.plot(ax=ax, color="black", linewidth=0.5, zorder=3.6)
+# Hollow magenta rings at the release cells, over the tracks (033 style)
+ax.plot(
+    release_pt.x, release_pt.y, linestyle="none", marker="o",
+    markersize=release_marker_size, markerfacecolor="none",
+    markeredgecolor=release_marker_color, markeredgewidth=release_marker_lw,
+    zorder=3,
+)
 ax.set_xlim(lon_min, lon_max)
 ax.set_ylim(lat_min, lat_max)
 ax.set_aspect(1 / np.cos(np.radians(0.5 * (lat_min + lat_max))), anchor="N")
