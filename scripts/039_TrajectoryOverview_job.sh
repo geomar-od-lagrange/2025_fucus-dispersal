@@ -1,18 +1,21 @@
 #!/bin/bash
 #SBATCH --job-name=039_TrajectoryOverview
 #SBATCH --ntasks=1
-#SBATCH --cpus-per-task=8
+#SBATCH --cpus-per-task=10
 #SBATCH --mem-per-cpu=8G
 #SBATCH --time=01:00:00
 #SBATCH --partition=base
 
 set -euo pipefail
 
-# Lightweight: reads land_seed and n_tracks lon/lat columns of the trajectory
-# zarrs, no Dask cluster. One overlay map of matched tracks per regime set:
+# Lightweight: reads n_tracks lon/lat columns of the trajectory zarrs and the
+# w_on/dist/ff chunks of the matching 024d sidecars (each track cut at a
+# sampled beaching time), no Dask cluster. One overlay map of matched tracks
+# per regime set:
 #   sbatch scripts/039_TrajectoryOverview_job.sh surface_stokes,bottom_ub49 3000
 # release_years (2016-2024), max_age_days (180), line_lw (0.12), line_alpha
-# (0.7) and seed fall back to the notebook defaults.
+# (0.7), seed and the rate-model member (production) fall back to the
+# notebook defaults.
 
 regimes_csv="${1:-surface_stokes,bottom_ub49}"
 n_tracks="${2:-3000}"
