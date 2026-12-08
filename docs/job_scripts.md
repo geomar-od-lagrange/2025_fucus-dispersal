@@ -42,6 +42,7 @@ output_root/Figures/
   036/  {SeedingMap,LandSeededShare}_r<radius>m.png
   037/  MedianAgeGrid_<rows>_<season>_r<radius>m.png
   038/  EmissionGrid_<regime>_<season>.png
+  039/  TrajectoryOverview_<regimes>_n<n_tracks>.png
 ```
 
 Every map reads its subbasin borders from
@@ -481,6 +482,7 @@ away.
 | `036_SeedingMap_job.sh` | `[hex_radius]` — no season or member; also reads `land_seed` of one regime-year of trajectory zarrs (notebook defaults `surface_stokes` 2019). Not in the consumer matrix: the release set does not change between runs (driver work-list line `036 - - -`) |
 | `037_MedianAgeGrid_job.sh` | `[season] [hex_radius] [member]` — both row sets (`surface_stokes,bottom`; `bottom_ub49`) from 026's median-age GeoJSONs at `member` and unweighted; after 026. Work-list line `037 - <season> <member>` |
 | `038_EmissionGrid_job.sh` | `[regime] [season] [member]` — from 028's emission-fraction CSVs at `member` and unweighted; after 028. Work-list line `038 <regime> <season> <member>` |
+| `039_TrajectoryOverview_job.sh` | `[regimes_csv] [n_tracks]` (default `surface_stokes,bottom_ub49` 3000) — reads `land_seed` and `n_tracks` lon/lat columns of the trajectory zarrs; no store, no season or member. Not in the consumer driver |
 | `033_ShorelineTypeMap_job.sh` | `[regime] [hex_radius] [member] [season] [contrast_member]`. Work-list line `033 <regime> <season> <member>` |
 
 Every default is `regime=surface_stokes`, `hex_radius=6000`. `age_bin_days`,

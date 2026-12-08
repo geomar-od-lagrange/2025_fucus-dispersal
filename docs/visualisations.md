@@ -31,6 +31,7 @@ listed here should be dropped.
 | 036 | Seeding map | Regime-free (one radius) | The 872 release cells by HELCOM subbasin · land-seeded share per cell |
 | 037 | Median-age grid | Regimes as rows + season | Median particle age per hex, with \| without stranding, from 026's GeoJSONs |
 | 038 | Emission-fraction grid | Per-run (regime + season) | 2×2: with \| without stranding × age < 30 \| < 180 d, from 028's CSVs |
+| 039 | Trajectory overview | Overlaid (one colour per regime) | 3 000 matched release pairs, full 180 d hourly tracks, `release_years` pooled, from the trajectory zarrs |
 
 ## Cross-cutting choices
 
@@ -1306,6 +1307,42 @@ the bottom row only; "str. %" as a vertical tick under the stranded column
 blank band); a "0" cell label is a stranded share < 0.5 %; one colorbar
 with `pad=0.01` (the default left an ~8 mm blank band above it); default
 font sizes. Run after 028 for both tags.
+
+## Notebook 039 — Trajectory overview (special case)
+
+[`039_TrajectoryOverview`](../notebooks/039_TrajectoryOverview.py)
+(`scripts/039_TrajectoryOverview_job.sh [regimes_csv] [n_tracks]`): an
+illustration of the run setup, `n_tracks` (3 000) full hourly tracks per
+regime, release to `max_age_days` (180 d), overlaid on one map with the
+model coastline and 006's subbasin borders (026's extent and strokes), one
+default-cycle colour per regime (C0, C1, ... in `regimes_csv` order, which
+is also the draw order: first at the bottom); default
+`surface_stokes,bottom_ub49`.
+`output_root/Figures/039/TrajectoryOverview_<regimes>_n<n>.png`, 180 mm ×
+600 dpi.
+
+- **Matched pairs.** Releases are paired on release date (zarr name) and
+  trajectory index: 010 seeds cell-major in a fixed cell order, so index `i`
+  is the same release cell in every regime, but the within-cell position is
+  each run's own draw — matched on cell, not on start point. A pair is
+  eligible when it is a real drifter (`land_seed == 0`) in every regime;
+  `release_years` 2016–2024. No stranding: tracks run their full length.
+- **Cluster sampling.** The zarrs are chunked 10 000 trajectories, so a
+  scattered pick reads whole chunks. Per release date one chunk is drawn with
+  probability proportional to its eligible count, then `n_tracks` pairs
+  uniformly from the eligible pairs of the drawn chunks (one RNG, `seed`).
+  Counts per year and season are printed.
+- **3 000 tracks, not 10 000.** At 10 000 the surface cloud saturates to a
+  solid fill and single tracks no longer read; 3 000 keeps the line texture.
+- **Override: `line_lw` 0.12 pt, `line_alpha` 0.7.** 0.12 pt is one pixel at
+  600 dpi, the thinnest line that renders as a line; alpha > 0.5 keeps each
+  track visible over the other regime instead of a tinted haze.
+  Considered hairlines (0.05–0.08 pt) at alpha 0.15–0.25 on 10 000 tracks;
+  rejected, sub-pixel lines draw as antialiasing haze.
+- **Override: 600 dpi** (the only 025–039 figure not at 300 dpi). At 300 dpi
+  one pixel is 0.24 pt, so 0.12 pt lines would again be sub-pixel haze.
+- Legend upper left, regime labels; no ticks (plain lon/lat axes, 026's
+  aspect).
 
 ## Cross-references
 

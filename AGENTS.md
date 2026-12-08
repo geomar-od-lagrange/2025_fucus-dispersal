@@ -184,6 +184,9 @@ filename.
 - `notebooks/038_*` — emission-fraction grid: one 2×2 per regime, columns
   with | without stranding, rows age < 30 | < 180 d, read from 028's
   emission-fraction CSVs (so after 028).
+- `notebooks/039_*` — trajectory overview: full 180 d tracks of matched
+  release pairs (same date and release cell, real drifters in both) of two
+  regimes overlaid on one map, from the trajectory zarrs; 600 dpi.
 
 ## Data access
 
@@ -355,9 +358,9 @@ kwargs that override defaults until a real need shows up.** Concretely:
 - Prefer xarray's built-in plotting (`.plot`, `.plot.line`, `.plot.scatter`,
   faceting via `col=` / `row=` / `hue=`) over raw matplotlib.
 
-One standing exception: the `025`–`038` figure notebooks save print-ready
-figures at a fixed 180 mm page width and 300 dpi, because those PNGs *are*
-the manuscript figures — see [docs/visualisations.md](docs/visualisations.md).
+One standing exception: the `025`–`039` figure notebooks save print-ready
+figures at a fixed 180 mm page width and 300 dpi (039 at 600 dpi), because
+those PNGs *are* the manuscript figures — see [docs/visualisations.md](docs/visualisations.md).
 
 When a default genuinely doesn't read, prefer reshaping the data
 (faceting, hue) before reaching for explicit styling. If you do override
