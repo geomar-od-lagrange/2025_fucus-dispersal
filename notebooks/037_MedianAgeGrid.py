@@ -17,24 +17,31 @@
 # %% [markdown]
 # # Median particle age: with and without stranding, per regime
 #
-# A grid of median-age maps: column 1 **with stranding** (each sample
-# weighted by its un-beached fraction `exp(−A)`, the 024f rate-model member
-# `member`), column 2 **without stranding** (the unweighted 024 counts), one
-# row per regime of `rows_csv`. Two columns across the 180 mm page, so each
-# map is half width; at most two rows, so a figure fits on one page.
+# A grid of median-age maps of the regimes of `regimes_csv` (at most two).
+# **With stranding** means each sample weighted by its un-beached fraction
+# `exp(−A)` (the 024f rate-model member `member`); **without stranding** the
+# unweighted 024 counts. `weightings` picks the layout:
+#
+# - `"both"` — one row per regime, columns with | without stranding;
+# - `"weighted"` — with stranding only, one row, one panel per regime.
+#
+# Either way at most two maps across the 180 mm page, so each map is half
+# width and a figure fits on one page.
 #
 # Reads only 026's exports — no parquet, no Dask:
 # `Exports/026/026_medianage_<regime>_<season>_<tag>.geojson`, `tag` the
 # member or `unweighted`. 026 writes them with the mapped hexes only (share
 # of the window's weight at or above the 5th percentile, water area > 0), so
 # the hexes in the file are the hexes drawn; the median age, the colour
-# classes and the backdrop are 026's. Runs after 026 at `member` and
-# unweighted for every regime of `rows_csv`.
+# classes and the backdrop are 026's. Runs after 026 at `member` (and, for
+# `"both"`, unweighted) for every regime of `regimes_csv`.
 #
-# One figure per run. The rows are a parameter rather than a fixed pair of
-# figures, so the split across pages (default: surface + Stokes drift and
-# bottom on one, bottom with bed friction on the other) lives in the job
-# script, and each figure gets its own executed notebook to cite. Considered
+# One figure per run. Regimes and weightings are parameters rather than a
+# fixed set of figures, so the split across pages lives in the job script,
+# and each figure gets its own executed notebook to cite. Considered a
+# `columns_csv` of weighting tags; rejected, the only layouts wanted are the
+# two above, and a weighted-only grid with regimes as rows would put one
+# full-width map per row, two pages tall. Considered
 # one run drawing every figure from a nested `"a,b;c"` list; rejected, it
 # adds a second separator to parse and couples the figures' printouts in one
 # notebook for no saving worth having (the backdrop takes seconds).
@@ -61,10 +68,14 @@ from shapely.ops import unary_union
 data_root = "../data"
 # Read root of 026's exports; write root for the figure.
 output_root = "../output"
-# Regimes drawn as rows, top to bottom; at most two (one page).
-rows_csv = "surface_stokes,bottom"
-# 024f rate-model member of the "with stranding" column: the 026 weighting
-# tag of its exports. The "without stranding" column reads `unweighted`.
+# Regimes drawn, top to bottom ("both") or left to right ("weighted"); at
+# most two (one page).
+regimes_csv = "surface_stokes,bottom"
+# "both": columns with | without stranding, one row per regime. "weighted":
+# with stranding only, one row, one panel per regime.
+weightings = "both"
+# 024f rate-model member of the "with stranding" maps: the 026 weighting
+# tag of their exports. The "without stranding" maps read `unweighted`.
 member = "step_wc0p1_ts3_tcinf_tf1_tw0_b750"
 # Release season: DJF, MAM, JJA, SON or ALL.
 season = "ALL"
@@ -90,9 +101,9 @@ extent_lat_max = 66.0
 SEASONS = ("DJF", "MAM", "JJA", "SON", "ALL")
 if season not in SEASONS:
     raise ValueError(f"season {season!r} not one of {SEASONS}")
-rows = [r.strip() for r in rows_csv.split(",") if r.strip()]
-if not 1 <= len(rows) <= 2:
-    raise ValueError(f"rows_csv {rows_csv!r}: 1 or 2 regimes per figure, got {len(rows)}")
+regimes = [r.strip() for r in regimes_csv.split(",") if r.strip()]
+if not 1 <= len(regimes) <= 2:
+    raise ValueError(f"regimes_csv {regimes_csv!r}: 1 or 2 regimes per figure, got {len(regimes)}")
 
 REGIME_LABELS = {
     "surface": "surface",
@@ -100,8 +111,14 @@ REGIME_LABELS = {
     "bottom": "bottom",
     "bottom_ub49": "bottom, bed friction",
 }
-# Columns left to right: label and 026 weighting tag.
-COLUMNS = {"with stranding": member, "without stranding": "unweighted"}
+# Weighting label -> 026 weighting tag, in panel order.
+WEIGHTINGS = {
+    "both": {"with stranding": member, "without stranding": "unweighted"},
+    "weighted": {"with stranding": member},
+}
+if weightings not in WEIGHTINGS:
+    raise ValueError(f"weightings {weightings!r} not one of {tuple(WEIGHTINGS)}")
+weighting_tags = WEIGHTINGS[weightings]
 
 output_root = Path(output_root)
 borders_path = output_root / "SubbasinBorders" / "subbasin_borders.geojson"
@@ -129,8 +146,10 @@ age_norm = BoundaryNorm(AGE_BOUNDS_DAYS, age_cmap.N)
 
 figure_dir = output_root / "Figures" / "037"
 figure_dir.mkdir(parents=True, exist_ok=True)
-fig_path = figure_dir / f"MedianAgeGrid_{'_'.join(rows)}_{season}_r{hex_radius}m.png"
-print(f"rows {rows}, season {season}, columns {COLUMNS}")
+fig_path = (
+    figure_dir / f"MedianAgeGrid_{'_'.join(regimes)}_{season}_r{hex_radius}m_{weightings}.png"
+)
+print(f"regimes {regimes}, season {season}, weightings {weighting_tags}")
 
 # %% [markdown]
 # # Read 026's median-age exports
@@ -142,10 +161,10 @@ print(f"rows {rows}, season {season}, columns {COLUMNS}")
 
 # %%
 gdfs = {}
-for regime, (column, tag) in itertools.product(rows, COLUMNS.items()):
+for regime, (weighting, tag) in itertools.product(regimes, weighting_tags.items()):
     path = export_dir / f"026_medianage_{regime}_{season}_{tag}.geojson"
-    gdfs[regime, column] = gpd.read_file(path)
-    print(f"read {path.name}: {len(gdfs[regime, column]):,} hexes")
+    gdfs[regime, weighting] = gpd.read_file(path)
+    print(f"read {path.name}: {len(gdfs[regime, weighting]):,} hexes")
 
 # %% [markdown]
 # # Map backdrop: coastline and subbasin borders
@@ -293,14 +312,14 @@ def weighted_median(values, weights):
 
 
 summary = []
-for (regime, column), gdf in gdfs.items():
+for (regime, weighting), gdf in gdfs.items():
     point = gdf.geometry.representative_point()
     inside = point.x.between(extent_lon_min, extent_lon_max) & point.y.between(
         extent_lat_min, extent_lat_max
     )
     summary.append({
         "regime": regime,
-        "weighting": column,
+        "weighting": weighting,
         "hexes_mapped": len(gdf),
         "hexes_in_extent": int(inside.sum()),
         "weight_outside_extent_pct": 100 * gdf.loc[~inside, "weight"].sum() / gdf["weight"].sum(),
@@ -314,19 +333,29 @@ print(summary.round(2).to_string())
 # %% [markdown]
 # # Figure
 #
-# Columns "with stranding" | "without stranding", one row per regime, the
-# regime written as the row's y label. One colorbar under the grid, every
-# class edge ticked (the classes are unequal).
+# `"both"`: columns "with stranding" | "without stranding", one row per
+# regime, the regime written as the row's y label. `"weighted"`: one row,
+# one panel per regime, titled regime and weighting. One colorbar under the
+# grid, every class edge ticked (the classes are unequal).
 
 # %%
-fig, axes = map_grid(len(rows), len(COLUMNS))
-for (i, regime), (j, column) in itertools.product(enumerate(rows), enumerate(COLUMNS)):
-    ax = axes[i, j]
-    hex_map(gdfs[regime, column], "median_age_days", ax, age_norm, age_cmap)
-    if i == 0:
-        ax.set_title(column)
-    if j == 0:
-        ax.set_ylabel(REGIME_LABELS.get(regime, regime))
+if weightings == "both":
+    fig, axes = map_grid(len(regimes), len(weighting_tags))
+    for (i, regime), (j, weighting) in itertools.product(
+        enumerate(regimes), enumerate(weighting_tags)
+    ):
+        ax = axes[i, j]
+        hex_map(gdfs[regime, weighting], "median_age_days", ax, age_norm, age_cmap)
+        if i == 0:
+            ax.set_title(weighting)
+        if j == 0:
+            ax.set_ylabel(REGIME_LABELS.get(regime, regime))
+else:
+    (weighting,) = weighting_tags
+    fig, axes = map_grid(1, len(regimes))
+    for ax, regime in zip(axes.flat, regimes):
+        hex_map(gdfs[regime, weighting], "median_age_days", ax, age_norm, age_cmap)
+        ax.set_title(f"{REGIME_LABELS.get(regime, regime)},\n{weighting}")
 shared_colorbar(
     fig, axes, age_norm, age_cmap, "median particle age (days)", "neither",
     ticks=AGE_BOUNDS_DAYS,
