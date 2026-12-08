@@ -66,18 +66,9 @@ def parse_zarr_stem(path):
 ```python
 def release_hex_id(lon0, lat0, hp):
     # Label obs=0 release positions onto the hex lattice, lazy per
-    # (trajectory,) chunk. NaN positions (land-seeded) map to the -1
-    # sentinel; only valid points are passed to hp.label. Same NaN-safe
-    # idiom as 023's release_subbasin.
-    def _label(lon, lat):
-        out = np.full(lon.shape, -1, dtype=np.int64)
-        valid = ~(np.isnan(lon) | np.isnan(lat))
-        if valid.any():
-            out[valid] = hp.label(lon[valid], lat[valid])
-        return out
-
+    # (trajectory,) chunk. hp.label maps a NaN position to -1.
     return xr.apply_ufunc(
-        _label, lon0, lat0,
+        lambda lon, lat: hp.label(lon, lat).astype(np.int64), lon0, lat0,
         dask="parallelized", output_dtypes=[np.int64],
     )
 ```
@@ -167,16 +158,13 @@ def zarr_to_distance_frame(path, release_doy):
     final displacement (equirectangular 111 km/deg metric, see
     docs/distance_calculation.md).
 
-    Two NaN paths, both handled: land-seeded particles (010's `land_seed`)
-    are masked to NaN throughout, so their release_lon → -1
-    hex and NaN distance, and they are dropped downstream; domain-exited
-    particles (NaN tail mid-run) carry their last in-domain distance
-    forward via ffill, which is the intended last-valid-position value."""
+    Only real drifters are selected: land-seeded particles (010's
+    `land_seed`) never enter. Domain-exited particles (NaN tail mid-run)
+    carry their last in-domain distance forward via ffill, which is the
+    intended last-valid-position value."""
     ds = xr.open_zarr(path)
-    ds = ds[["lon", "lat"]].where(ds.land_seed == 0)
+    ds = ds[["lon", "lat"]].isel(trajectory=(ds.land_seed == 0).values)
 
-    # NaN for land-seeded trajectories (masked above); release_hex_id maps
-    # NaN → -1, so those rows drop out at the release_hex >= 0 filter.
     release_lon = ds.lon.isel(obs=0, drop=True)
     release_lat = ds.lat.isel(obs=0, drop=True)
     dlat = ds.lat - release_lat
@@ -192,7 +180,6 @@ def zarr_to_distance_frame(path, release_doy):
         )
     )
     ddf = frame.to_dask_dataframe()
-    ddf = ddf[ddf["release_hex"] >= 0].dropna(subset=["distance_bin"])
     ddf = ddf.astype({"release_hex": "int64", "distance_bin": "int64"})
     ddf["release_doy"] = release_doy
     return ddf[["release_hex", "release_doy", "distance_bin"]]
@@ -207,6 +194,8 @@ counts = (
     .reset_index(drop=True)  # collapse the per-partition RangeIndex stack
 )
 print(f"computed {len(counts):,} rows in {time.time() - t0:.1f}s")
+# A NaN release position of a real drifter would label -1 here.
+assert (counts["release_hex"] >= 0).all(), "release_hex = -1 row in the counts"
 ```
 
 ```python

@@ -99,8 +99,9 @@ print(f"key: {len(key):,} hexes, {len(subbasin_id_to_name)} named subbasins")
 #
 # `release_hex` and `target_hex` are mapped to `helcom_subbasin` via the key.
 # Two unnamed states both collapse to the single sentinel -1:
-# - hexes absent from the key (land-seed / NaN, `hex_id == -1`) → lookup
-#   yields NaN → filled to -1.
+# - hexes absent from the key (`target_hex == -1`, a real drifter with no
+#   position; `release_hex` is always a key hex) → lookup yields NaN →
+#   filled to -1.
 # - in-key hexes outside every named polygon (`helcom_subbasin == -1`,
 #   the `_outside` category) → already -1, unchanged.
 #

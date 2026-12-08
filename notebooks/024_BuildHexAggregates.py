@@ -24,6 +24,10 @@
 # sidecar JSON carries the `HexProj` parameters used here so labels match
 # the key one-for-one.
 #
+# Only real drifters enter: land-seeded particles (010's `land_seed`) are
+# dropped before labelling, so every `release_hex` is a key hex.
+# `target_hex = -1` marks hours a real drifter has no position.
+#
 # Same `(release_time, regime)` zarrs are aggregated additively (multiple
 # seeds = independent reseeded reruns, summed via groupby). Missing
 # release-date zarrs are tolerated: the build globs whatever is on disk.
@@ -143,11 +147,12 @@ print(f"{len(parsed)} zarrs, release_doys "
 
 # %%
 def zarr_to_lazy_frame(path, release_doy):
-    """Lazy (release_hex, target_hex, age_bin, release_doy) frame for one zarr.
-    Land-seeded particles (010's `land_seed`) NaN out lon/lat and surface as
-    INVALID_HEX_ID (-1); kept as a sentinel in both hex columns."""
+    """Lazy (release_hex, target_hex, age_bin, release_doy) frame for the real
+    drifters of one zarr. Land-seeded particles (010's `land_seed`) are not
+    selected, so they never enter the store; `target_hex = -1`
+    (INVALID_HEX_ID) marks only NaN positions of real drifters."""
     ds = xr.open_zarr(path)
-    ds = ds[["lon", "lat"]].where(ds.land_seed == 0)
+    ds = ds[["lon", "lat"]].isel(trajectory=(ds.land_seed == 0).values)
 
     ddf = hex_connectivity_dask(ds, hp, traj_dim="trajectory").rename(
         columns={"from_id": "release_hex", "to_id": "target_hex"}
@@ -166,6 +171,8 @@ counts = (
     .reset_index(drop=True)  # collapse the per-partition RangeIndex stack
 )
 print(f"computed {len(counts):,} rows in {time.time() - t0:.1f}s")
+# A NaN release position of a real drifter would label -1 here.
+assert (counts["release_hex"] >= 0).all(), "release_hex = -1 row in the counts"
 
 # %%
 counts.to_parquet(counts_path)
@@ -180,7 +187,7 @@ seen = (
     set(counts["release_hex"].astype(int))
     | set(counts["target_hex"].astype(int))
 )
-unseen = seen - key_ids - {-1}  # -1 is the INVALID_HEX_ID sentinel.
+unseen = seen - key_ids - {-1}  # target_hex = -1: real drifter off the domain.
 if unseen:
     print(f"WARNING: {len(unseen)} hex_ids in counts but not in {key_path.name}: "
           f"{sorted(unseen)[:10]} ...")
