@@ -135,9 +135,9 @@ filename.
 - `notebooks/024d_*` — beaching forcing sidecar: per real drifter and
   hour, the rate-model-free ingredients (onshore Stokes, distance to
   land, hex id, shore flag, displacement), one zarr per trajectory zarr,
-  for every regime (all strand under the same surface-Stokes criterion in
+  for every regime (all beach under the same surface-Stokes criterion in
   a 750 m band, docs/beaching.md).
-  The heavy trajectory + raw-Stokes pass. `notebooks/024e_*` (stranding
+  The heavy trajectory + raw-Stokes pass. `notebooks/024e_*` (beaching
   weight) and `notebooks/024f_*` (survival-weighted occupancy) are
   seconds-per-zarr reducers over it, one store per rate-model member.
 - `notebooks/024g_*` — survival-weighted connectivity: the same `exp(−A)`
@@ -162,7 +162,7 @@ filename.
   parameter) stores — raw matrix, row-normalised connectivity (share of the
   origin's particle-time spent in each target) per age horizon, and
   interannual range, with CSV exports (028), beaching maps
-  (where stranded beside stranded % by release hex) and the
+  (where beached beside beached % by release hex) and the
   afloat-by-origin-subbasin table (029) and survival occupancy
   heatmaps (030) for one 024e/024f member, and the rate-model sweep
   across members (031).
@@ -170,17 +170,17 @@ filename.
   `bottom_ub49` on the releases both hold, one season of the
   `release_years` pooled, area holding 90 % of particle-time per horizon
   (pooled and per year) plus a map pair, from the 024 counts store, and
-  stranded % per horizon from the two production 024e stores.
-- `notebooks/035_*` — stranding and area time series: stranded % (029's
+  beached % per horizon from the two production 024e stores.
+- `notebooks/035_*` — beaching and area time series: beached % (029's
   curve CSV per regime), the area holding 90 % of particle-time and its
   square root against age / cumulative horizon, one line per regime with
-  the interannual band, read from 026's area CSVs and 029's stranded-curve
+  the interannual band, read from 026's area CSVs and 029's beached-curve
   CSVs (so after 026 and 029).
 - `notebooks/036_*` — seeding map: the release cells by HELCOM subbasin
   (the 024a key's assignment) and the land-seeded share per cell, read
   from `land_seed` of one regime-year of trajectory zarrs.
 - `notebooks/037_*` — median-age grid: median particle age per hex,
-  columns with | without stranding, one row per regime, or with stranding
+  columns with | without beaching, one row per regime, or with beaching
   only as one row of regimes (at most two per figure), read from 026's
   median-age GeoJSONs (so after 026).
 - `notebooks/038_*` — connectivity-matrix grid: one figure, columns
@@ -194,8 +194,14 @@ filename.
   there, uncut tracks to 180 d; from the trajectory zarrs; 600 dpi.
 - `notebooks/040_*` — chain grid: mean particle density at 180 d along the
   model-choice chains, two figures (bottom → bed friction → bed friction
-  with stranding; surface + Stokes drift without → with stranding), read from 026's
+  with beaching; surface + Stokes drift without → with beaching), read from 026's
   per-horizon GeoJSONs (so after 026).
+- `notebooks/041_*` — beaching time series (draft for the authors): per
+  drifter, hourly distance to land, onshore Stokes, trap factor, rate `1/τ`
+  and surviving weight `W` over 180 d, four drifters of one release date
+  chosen by explicit criteria with a seeded RNG (one event, partial steps,
+  offshore `surface_stokes`; the `bottom_ub49` twin of the first), from the
+  024d sidecars with 024e's rate model, validated against 024e.
 
 ## Data access
 
@@ -258,6 +264,15 @@ change immediately. Commit inside the submodule only when asked, and
 push only when explicitly told to.
 
 ## Conventions
+
+### Terminology
+
+- **beaching** (beached, beaching model): never "stranding".
+- **connectivity matrix**: the row-normalised origin→target share of
+  particle-time (028, 038). Never "emission fraction", "emission grid" or
+  "transition matrix".
+- **mean particle density** (km⁻²): the 026/026a/034/040 map quantity
+  (code: `dilution`). Never "occupancy" in figures or prose.
 
 ### Code
 
@@ -367,7 +382,7 @@ kwargs that override defaults until a real need shows up.** Concretely:
 - Prefer xarray's built-in plotting (`.plot`, `.plot.line`, `.plot.scatter`,
   faceting via `col=` / `row=` / `hue=`) over raw matplotlib.
 
-One standing exception: the `025`–`040` figure notebooks save print-ready
+One standing exception: the `025`–`041` figure notebooks save print-ready
 figures at a fixed 180 mm page width and 300 dpi (039 at 600 dpi), because
 those PNGs *are* the manuscript figures — see [docs/visualisations.md](docs/visualisations.md).
 

@@ -27,10 +27,10 @@
 # One member = every partition carrying that tag whose release month falls in
 # the run's `season`; partitions are additive over release_doy/month/year
 # exactly as within a single member. In the Baltic the beaching scheme can
-# dominate the answer, so the headline stranding number is only meaningful as
+# dominate the answer, so the headline beaching number is only meaningful as
 # a **range over the members**, next to the pattern statistics that
-# discriminate between them: concentration of the stranded weight, how many
-# hexes receive any, how long stranding takes, and how far the stranded
+# discriminate between them: concentration of the beached weight, how many
+# hexes receive any, how long beaching takes, and how far the beached
 # material had been displaced.
 #
 # Each statistic additionally carries the **interannual min–max** over the
@@ -152,7 +152,7 @@ key = gpd.read_parquet(store_root / f"HexAgg_key_r{hex_radius}m.parquet")
 #
 # Each partition is **reduced as it is read**, to the two things the
 # statistics and maps below use: its total weight (the released water-seeded
-# drifters, the denominator) and its stranded weight summed over
+# drifters, the denominator) and its beached weight summed over
 # `(beach_hex, beach_age_bin, disp_bin)`. Release hex, release day and shore
 # type are summed out. Holding the raw rows instead would cost every member's
 # full store at once (~10⁸ rows per member for a year-pooled season); weights
@@ -194,14 +194,14 @@ def pooled_attrs(attrs, store):
 
 
 def load_member(tag):
-    """One member's season, reduced per partition: stranded weight per
+    """One member's season, reduced per partition: beached weight per
     (release_year, beach_hex, beach_age_bin, disp_bin), released weight per
     release_year, and the build attrs every partition shares."""
     part_re = re.compile(
         rf"HexAgg_beaching_r{hex_radius}m_{regime}_(\d{{4}})(?:_m(\d{{2}}))?"
         rf"_{re.escape(tag)}\.parquet$"
     )
-    stranded = []
+    beached = []
     released = []
     attrs = []
     for f in sorted(store_root.glob(f"HexAgg_beaching_r{hex_radius}m_{regime}_*.parquet")):
@@ -219,41 +219,41 @@ def load_member(tag):
         attrs.append(df.attrs)
         weight = df["weight"].astype("float64")
         released.append({"release_year": year, "weight": float(weight.sum())})
-        beached = df["beach_hex"] >= 0
-        stranded.append(
-            df[beached].assign(weight=weight[beached])
+        is_beached = df["beach_hex"] >= 0
+        beached.append(
+            df[is_beached].assign(weight=weight[is_beached])
             .groupby(["beach_hex", "beach_age_bin", "disp_bin"], as_index=False)["weight"].sum()
             .assign(release_year=year)
         )
     if not released:
         return None, None, None
-    stranded = (
-        pd.concat(stranded, ignore_index=True)
+    beached = (
+        pd.concat(beached, ignore_index=True)
         .groupby(["release_year", "beach_hex", "beach_age_bin", "disp_bin"], as_index=False)["weight"]
         .sum()
     )
     released = pd.DataFrame(released).groupby("release_year")["weight"].sum()
-    return stranded, released, pooled_attrs(attrs, f"024e {tag}")
+    return beached, released, pooled_attrs(attrs, f"024e {tag}")
 
 
 members = {}
 windows = {}
 for tag, label in zip(member_tags, member_labels):
-    stranded, released, attrs = load_member(tag)
-    if stranded is None:
+    beached, released, attrs = load_member(tag)
+    if beached is None:
         print(f"{tag}: no partitions found — skipped")
         continue
-    members[label] = (stranded, released)
+    members[label] = (beached, released)
     windows[label] = (attrs["max_age_days"], attrs["age_bin_days"], attrs["disp_bin_km"])
     print(f"{tag} ({label}): released {released.sum():,.0f}, "
-          f"{len(stranded):,} stranded (year, hex, age, displacement) rows; {attrs}")
+          f"{len(beached):,} beached (year, hex, age, displacement) rows; {attrs}")
 if not members:
     raise FileNotFoundError(
         f"no sweep members found for regime {regime!r}, season {season}, "
         f"release years {release_years} at {store_root} — run 024e."
     )
 # One window for the whole sweep: a member reduced over a longer window has
-# had longer to strand, which no rate-model setting should be credited with.
+# had longer to beach, which no rate-model setting should be credited with.
 assert len(set(windows.values())) == 1, (
     f"members disagree on (max_age_days, age_bin_days, disp_bin_km): {windows}"
 )
@@ -273,13 +273,13 @@ print(f"season {season} (months {season_months}); release years {pooled_years}")
 # %% [markdown]
 # # Per-member statistics
 #
-# `beached_pct` is stranded weight over all released weight within the
+# `beached_pct` is beached weight over all released weight within the
 # window, in percent (the denominator is every row's weight, including the
 # never-beached residual, so it is the full release pool of water-seeded
-# drifters). `gini` measures how unevenly the stranded weight is spread
+# drifters). `gini` measures how unevenly the beached weight is spread
 # over the coastal hexes that receive any: 0 = uniform, → 1 = concentrated.
 # `median_age_days` and `median_travel_km` are weight-weighted medians of the
-# store's `beach_age_bin` and `disp_bin` axes — how long the stranded material
+# store's `beach_age_bin` and `disp_bin` axes — how long the beached material
 # drifted, and how far it got.
 #
 # The same reduction is applied per `release_year`, giving the interannual
@@ -305,26 +305,26 @@ def weighted_median_bin(weights_per_bin, bin_width):
     return float(np.interp(0.5, weights_per_bin.cumsum() / weights_per_bin.sum(), centres))
 
 
-def member_stats(stranded, released):
-    """Statistics of one member's stranded weight over `released` drifters."""
-    per_hex = stranded.groupby("beach_hex")["weight"].sum()
+def member_stats(beached, released):
+    """Statistics of one member's beached weight over `released` drifters."""
+    per_hex = beached.groupby("beach_hex")["weight"].sum()
     return {
-        "beached_pct": 100 * float(stranded["weight"].sum()) / max(released, 1.0),
+        "beached_pct": 100 * float(beached["weight"].sum()) / max(released, 1.0),
         "gini": gini(per_hex.to_numpy()),
         "beach_hexes": int(per_hex.size),
         "median_age_days": weighted_median_bin(
-            stranded.groupby("beach_age_bin")["weight"].sum(), age_bin_days
+            beached.groupby("beach_age_bin")["weight"].sum(), age_bin_days
         ),
         "median_travel_km": weighted_median_bin(
-            stranded.groupby("disp_bin")["weight"].sum(), disp_bin_km
+            beached.groupby("disp_bin")["weight"].sum(), disp_bin_km
         ),
     }
 
 
 stats = pd.DataFrame(
     [
-        {"member": label, "released": released.sum(), **member_stats(stranded, released.sum())}
-        for label, (stranded, released) in members.items()
+        {"member": label, "released": released.sum(), **member_stats(beached, released.sum())}
+        for label, (beached, released) in members.items()
     ]
 ).set_index("member")
 # Per-(member, year), for the interannual min–max error bars.
@@ -333,9 +333,9 @@ stats_year = pd.DataFrame(
         {
             "member": label,
             "release_year": y,
-            **member_stats(stranded[stranded["release_year"] == y], released[y]),
+            **member_stats(beached[beached["release_year"] == y], released[y]),
         }
-        for label, (stranded, released) in members.items()
+        for label, (beached, released) in members.items()
         for y in released.index
     ]
 ).set_index(["member", "release_year"])
@@ -359,9 +359,9 @@ print(stats.to_string(float_format=lambda v: f"{v:,.4f}"))
 # %%
 metrics = ["beached_pct", "gini", "beach_hexes", "median_age_days", "median_travel_km"]
 titles = {
-    "beached_pct": f"stranded by {max_age_days} d (%)",
-    "gini": "Gini of stranded weight",
-    "beach_hexes": "stranding hexes",
+    "beached_pct": f"beached by {max_age_days} d (%)",
+    "gini": "Gini of beached weight",
+    "beach_hexes": "beaching hexes",
     "median_age_days": "median age (d)",
     "median_travel_km": "median displacement (km)",
 }
@@ -404,16 +404,16 @@ print(f"wrote {fig_path}")
 plt.show()
 
 # %% [markdown]
-# # Where-stranded maps across members
+# # Where-beached maps across members
 #
-# Stranded share per hex in % of each member's released drifters (the same
+# Beached share per hex in % of each member's released drifters (the same
 # release set for every member), on a shared `LogNorm` across every member
 # floored four decades below the peak, so the change is in the pattern and
 # not in the colour scale. Each panel's colorbar is an inset axes at
 # axes-fraction height 1.0, exactly the map height.
 #
 # The coastline is the model's: the BSH HBMnoku wet-cell outline
-# (`coastline.geojson`), the water the particles strand against. Fine
+# (`coastline.geojson`), the water the particles beach against. Fine
 # polygons plus the coarse ones outside the fine bbox (the coarse grid is
 # masked inside the nest except an overlap strip), unioned on a 1e-3°
 # precision grid so the two grids' 1e-4°-rounded cell edges leave no sliver
@@ -453,9 +453,9 @@ domain_aspect = (
 ) / (lat_max - lat_min)
 
 
-def hex_gdf(stranded, released):
-    """Stranded weight per beach_hex as % of the member's released drifters."""
-    grp = stranded.groupby("beach_hex")["weight"].sum()
+def hex_gdf(beached, released):
+    """Beached weight per beach_hex as % of the member's released drifters."""
+    grp = beached.groupby("beach_hex")["weight"].sum()
     return (
         grp.div(released.sum()).mul(100).rename("value").reset_index()
         .merge(key[["hex_id", "geometry"]], left_on="beach_hex", right_on="hex_id")
@@ -473,16 +473,16 @@ def grid_height_in(nrows, ncols, aspect, width_in):
 
 
 gdfs = {label: hex_gdf(*member) for label, member in members.items()}
-# A member can carry no stranded weight at all (a threshold above every
+# A member can carry no beached weight at all (a threshold above every
 # forcing hour in the partition). Report and drop it rather than feeding an
 # empty list to pd.concat.
 empty = [label for label, g in gdfs.items() if g.empty]
 for label in empty:
-    print(f"  {label}: no stranded weight — skipped in the maps")
+    print(f"  {label}: no beached weight — skipped in the maps")
     del gdfs[label]
 if not gdfs:
     raise ValueError(
-        "no member has any stranded weight; nothing to map "
+        "no member has any beached weight; nothing to map "
         f"({len(empty)} member(s) empty)"
     )
 shared = pd.concat([g["value"] for g in gdfs.values()])
@@ -497,7 +497,7 @@ fig.set_size_inches(
 for ax, (label, g) in zip(axes[0], gdfs.items()):
     cax = ax.inset_axes([1.02, 0.0, 0.035, 1.0])
     g.plot(ax=ax, column="value", norm=norm, legend=True, cax=cax,
-           legend_kwds={"label": "stranded (% of released)"},
+           legend_kwds={"label": "beached (% of released)"},
            edgecolor="face", linewidth=hex_seam_lw, zorder=1)
     coast.plot(ax=ax, color="black", linewidth=0.5, zorder=2)
     ax.set_xlim(extent[0], extent[1])
@@ -520,7 +520,7 @@ lo, hi = stats["beached_pct"].min(), stats["beached_pct"].max()
 print(f"regime={regime}, hex_radius={hex_radius} m, season={season} "
       f"(months {season_months}), {len(stats)} sweep member(s), window "
       f"{max_age_days} d")
-print(f"  stranded by {max_age_days} d, range across members: {lo:.1f}% .. {hi:.1f}% "
+print(f"  beached by {max_age_days} d, range across members: {lo:.1f}% .. {hi:.1f}% "
       f"(spread {hi - lo:.1f} points)")
 bf_year = stats_year["beached_pct"]
 print(f"  interannual min–max within a member ({pooled_years[0]}–{pooled_years[-1]}):")
@@ -532,7 +532,7 @@ if baseline_label in stats.index:
     print(f"  baseline {baseline_member}: "
           f"{stats.loc[baseline_label, 'beached_pct']:.1f}%")
 print(f"  Gini range: {stats['gini'].min():.3f} .. {stats['gini'].max():.3f} "
-      "(higher = stranding concentrated on fewer, wave-exposed hexes)")
-print(f"  median stranding age: {stats['median_age_days'].min():.0f} .. "
+      "(higher = beaching concentrated on fewer, wave-exposed hexes)")
+print(f"  median beaching age: {stats['median_age_days'].min():.0f} .. "
       f"{stats['median_age_days'].max():.0f} d; median displacement: "
       f"{stats['median_travel_km'].min():.0f} .. {stats['median_travel_km'].max():.0f} km")

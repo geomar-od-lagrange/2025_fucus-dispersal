@@ -123,7 +123,7 @@ target only in the member's file. Pivoted to origin × target here.
 
 ```python
 # 028's name for the beached target in its exports (an input key, not a label).
-BEACHED = "stranded"
+BEACHED = "beached"
 
 # Keyed (regime, tag, horizon).
 share = {}

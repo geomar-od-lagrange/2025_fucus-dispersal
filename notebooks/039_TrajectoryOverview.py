@@ -194,7 +194,10 @@ print(
 # %%
 def read_real(date):
     # The sidecar's trajectory coord: indices of the real drifters of the
-    # source zarr, ascending.
+    # source zarr, ascending. Pairing by index means "same release cell" only
+    # if every regime's zarr holds the same trajectories.
+    n_traj = {xr.open_zarr(files[r][date]).sizes["trajectory"] for r in regimes}
+    assert len(n_traj) == 1, (date, n_traj)
     return [xr.open_zarr(sidecars[r][date]).trajectory.values for r in regimes]
 
 
@@ -304,6 +307,7 @@ def read_tracks(di):
         sc = xr.open_zarr(sidecars[r][dates[di]])
         assert sc.attrs["band_max_m"] >= band_m, (sc.attrs["band_max_m"], band_m)
         assert sc.attrs["window_days"] >= max_age_days, (sc.attrs["window_days"], max_age_days)
+        assert sc.sizes["obs"] >= max_age_h, (sc.sizes["obs"], max_age_h)
         assert sc.attrs["hex_radius"] == hex_radius, (sc.attrs["hex_radius"], hex_radius)
         rows = np.searchsorted(sc.trajectory.values, idx)
         assert (sc.trajectory.values[rows] == idx).all(), dates[di]
@@ -386,13 +390,13 @@ for i, r in enumerate(regimes):
     p = 1 - W[r][:, -1]
     se = np.sqrt((p * (1 - p)).sum()) / p.size
     curve = pd.read_csv(
-        output_root / "Exports" / "029" / f"stranded_curve_{r}_ALL_{member}.csv", comment="#"
+        output_root / "Exports" / "029" / f"beached_curve_{r}_ALL_{member}.csv", comment="#"
     ).set_index("age_days")
     n_nan = int(np.isnan(tracks[r][np.flatnonzero(cut[r]), cut_h[r][cut[r]], 0]).sum())
     print(
         f"{r}: cut {cut[r].sum()} of {cut[r].size} tracks ({100 * cut[r].mean():.1f} %); "
         f"expected {100 * p.mean():.1f} ± {100 * se:.1f} % (mean 1 − W, ±1 SE); "
-        f"029 pooled at {max_age_days} d {curve.loc[max_age_days, 'stranded_pct']:.1f} %; "
+        f"029 pooled at {max_age_days} d {curve.loc[max_age_days, 'beached_pct']:.1f} %; "
         f"cut age median {np.median(cut_h[r][cut[r]]) / 24:.1f} d; "
         f"NaN position at the cut: {n_nan}"
     )

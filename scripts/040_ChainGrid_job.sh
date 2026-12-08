@@ -12,14 +12,14 @@ set -euo pipefail
 # (Exports/026/026_<regime>_<season>_<tag>_T<h>d.geojson), no parquet.
 # Draws mean particle density at one horizon along two chains, one figure
 # each: _friction (bottom unweighted -> bed friction unweighted -> bed
-# friction with stranding) and _stranding (surface + Stokes drift
-# unweighted -> with stranding).
+# friction with beaching) and _beaching (surface + Stokes drift
+# unweighted -> with beaching).
 # Run after 026 at `member` and unweighted for surface_stokes, bottom and
 # bottom_ub49.
 # Submit once per (season, horizon), e.g.:
 #   sbatch scripts/040_ChainGrid_job.sh ALL 6000 step_wc0p1_ts3_tcinf_tf1_tw0_b750 180
 # season is one of DJF / MAM / JJA / SON / ALL. member is the 024f rate-model
-# member of the "with stranding" panels. hex_radius only labels the figure:
+# member of the "with beaching" panels. hex_radius only labels the figure:
 # the GeoJSON names carry none. horizon_days must be one 026 exported.
 
 season="${1:-ALL}"

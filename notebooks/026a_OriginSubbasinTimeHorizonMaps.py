@@ -58,9 +58,9 @@
 #   `[0, T)` (`N_released · T`) / water area (km², `water_area_m2` from the
 #   024a key), labelled **mean particle density** (km⁻²): the
 #   probability that one of the origin's released particles, observed at a
-#   random moment of its first `T` days, is adrift (not stranded) in that km². A transfer
+#   random moment of its first `T` days, is adrift (not beached) in that km². A transfer
 #   function — times the origin's released biomass it
-#   gives the time-mean biomass per km² over `[0, T)` — so stranding loss and domain exits lower
+#   gives the time-mean biomass per km² over `[0, T)` — so beaching loss and domain exits lower
 #   it, and Σ dilution · area ≤ 1. The fixed log scale shared by every
 #   occupancy figure (`dilution_floor` to `dilution_top`, two classes per decade).
 
@@ -128,9 +128,9 @@ origin_subbasins_csv = ""
 # keep it.
 dilution_min_water_fraction = 0.1
 
-# Floor and top of the occupancy colour scale, time-mean occupancy
-# probability (km⁻²), whole decades. The same in every occupancy figure
-# (026, 026a, 034): the authors' fixed scale, two classes per decade
+# Floor and top of the density colour scale, mean particle density
+# (km⁻²), whole decades. The same in every density figure
+# (026, 026a, 034, 040): the authors' fixed scale, two classes per decade
 # (docs/visualisations.md). Every hex with weight is drawn: values below the
 # floor take the under colour, values above the top the over colour; white is
 # "no particles", or a hex below `dilution_min_water_fraction` water.
@@ -197,7 +197,7 @@ REGIME_LABELS = {
     "bottom": "bottom",
     "bottom_ub49": "bottom, bed friction",
 }
-figure_label = f"{REGIME_LABELS.get(regime, regime)}, {'with' if member else 'without'} stranding"
+figure_label = f"{REGIME_LABELS.get(regime, regime)}, {'with' if member else 'without'} beaching"
 print(f"regime={regime}, season={season}, member={member_tag}, window [0, {max_age_days}) d")
 
 # Print-ready output: every saved figure is one full text-width (180 mm)
@@ -746,7 +746,7 @@ for code in origin_codes:
         f"{name}: mapped weight outside the map extent "
         + ", ".join(f"{h} d {share_outside_extent(gdfs[h]):.3f} %" for h in time_horizons_days)
     )
-    # Σ mapped weight / released particle-time: what stranding (survival
+    # Σ mapped weight / released particle-time: what beaching (survival
     # weights) and domain exits have taken from this origin by T.
     print(
         f"{name}: remaining / released "

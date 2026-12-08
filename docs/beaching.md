@@ -1,12 +1,12 @@
 # Beaching diagnostic
 
-A post-simulation estimate of where and when drifting *Fucus* propagules strand
+A post-simulation estimate of where and when drifting *Fucus* propagules beach
 on the coast. Each real drifter carries unit surviving (free-drifting) weight;
-inside a near-shore band a **fraction** of that weight strands at the current
+inside a near-shore band a **fraction** of that weight beaches at the current
 coastal hex each step and leaves the drifting pool, the rest drifting on. This
 **weighted / fractional** deposition is the deterministic expectation of a
-per-step first-stranding process: releases carry only ~100 particles per seeding
-cell, too few for a random-strand rule to resolve the high-age tail where the
+per-step first-beaching process: releases carry only ~100 particles per seeding
+cell, too few for a random-beach rule to resolve the high-age tail where the
 free-drifting/beached split is decided. **No lifetime is applied**:
 `max_age_days` is a reduction window over the sidecar's `obs` axis, and the
 store stays resolved per `beach_age_bin`, so a biological survival `L(t)` can
@@ -14,7 +14,7 @@ be multiplied in downstream without a rebuild. It runs after the physics as a
 re-runnable reduction, the "aggregate once, consume cheaply" split the
 [hex store](hexbinning_and_connectivity.md) uses, so the rate parameters sweep
 without touching the runs. All three regimes — `surface_stokes`, `bottom`,
-`bottom_ub49` — strand under the **same criterion**: the same rate model, the
+`bottom_ub49` — beach under the **same criterion**: the same rate model, the
 same thresholded quantity (the surface onshore Stokes `w_on` at the drifter
 position) and the same absolute `w_c`, inside the same 750 m band (see
 [The band](#the-band)).
@@ -25,7 +25,7 @@ position) and the same absolute `w_c`, inside the same 750 m band (see
 |-------|------|-------|--------|
 | Sidecar | [`024d_BuildBeachingForcing`](../notebooks/024d_BuildBeachingForcing.py) | trajectory zarrs + raw `baltic_highres` Stokes + BSH H0 statics + shoreline-class table + `024a` key | one forcing zarr per trajectory zarr |
 | Reduce | [`024e_BuildBeaching`](../notebooks/024e_BuildBeaching.py) | sidecar + key | `HexAgg_beaching_*.parquet` |
-| Consume | [`029_BeachingMaps`](../notebooks/029_BeachingMaps.py) | beaching parquet + key | PNGs under `Figures/029/`; per-horizon GeoJSON, `afloat_by_origin_*.csv` and `stranded_curve_*.csv` (read by `035`) under `Exports/029/` |
+| Consume | [`029_BeachingMaps`](../notebooks/029_BeachingMaps.py) | beaching parquet + key | PNGs under `Figures/029/`; per-horizon GeoJSON, `afloat_by_origin_*.csv` and `beached_curve_*.csv` (read by `035`) under `Exports/029/` |
 | Sweep | [`031_BeachingSweep`](../notebooks/031_BeachingSweep.py) | several members + key | PNGs under `Figures/031/` |
 
 [`024f_BuildSurvivalOccupancy`](../notebooks/024f_BuildSurvivalOccupancy.py) and
@@ -96,14 +96,14 @@ step is the limiting case of any such form and its one knob means what it
 says. The surviving weight decays by `exp(−a)` each in-band step (`a = Δt/τ`), and the
 weight deposited at step `h` is the telescoping survival difference
 `dep = exp(−A_before) − exp(−A_after)`, `A` the running `Σ a` — the probability
-that a first-stranding process strands at `h`, so the ensemble sum is the
-stranding field as a smooth expectation. Weight still surviving at the end of
+that a first-beaching process beaches at `h`, so the ensemble sum is the
+beaching field as a smooth expectation. Weight still surviving at the end of
 the window is the never-beached residual.
 
 | parameter | meaning | how it is chosen |
 |---|---|---|
-| `w_c` | onshore Stokes above which stranding is on (m/s) | absolute, 0.10; **the** sweep axis (0.05–0.15) |
-| `tau_strong_hours` | e-folding time while `w_on ≥ w_c` | hours; below ~6 h everything in band during a strong-wave event strands and the value stops mattering |
+| `w_c` | onshore Stokes above which beaching is on (m/s) | absolute, 0.10; **the** sweep axis (0.05–0.15) |
+| `tau_strong_hours` | e-folding time while `w_on ≥ w_c` | hours; below ~6 h everything in band during a strong-wave event beaches and the value stops mattering |
 | `tau_calm_days` | background in-band rate regardless of forcing; 0 = off | ∞ or O(1 yr); a year would drain 39 % of a drifter held in band for the whole 180 d window, but in the 750 m band it moves the pooled total ≤ 1.1 points (see Sensitivity) |
 | `delta` | linear edge width around `w_c` | 0 (hard step) by default; `≈0.02` checks against nearest-hour / nearest-cell sampling noise |
 | `trap_flat`, `trap_wall` | strong-wave rate factor on a fully flat / fully walled cell; the realised factor is `trap_wall + (trap_flat − trap_wall)·ff/100` | **1.0 / 0.0** at the production point: the rate is proportional to the substrate's flat fraction and pure-wall shore retains nothing. `1.0 / 1.0` keeps the term inert (the wave field alone sets the rate); every member with a weight ≠ 1 names both in its tag |
@@ -114,13 +114,13 @@ the window is the never-beached residual.
 Once `τ_strong` ≪ strong-wave event duration the model degenerates gracefully
 into a **substrate-weighted exposure model**: the beached fraction is the share
 of particles ever in band during a strong-wave hour inside the reduction
-window, each such encounter counted at its `trap` factor, and the stranding map
+window, each such encounter counted at its `trap` factor, and the beaching map
 is coastal residence × strong-wave climatology × flat fraction. At the inert
 weights the trap factor drops out and exposure alone sets the total; at the
 production weights it is the binding term (see Production setting).
-Strong-wave stranding of freshly released material is signal, not artefact:
+Strong-wave beaching of freshly released material is signal, not artefact:
 Fucus releases are coastal, so a particle can be exposed from `t = 0`.
-`disp_bin` records the crow-flies displacement at stranding precisely so
+`disp_bin` records the crow-flies displacement at beaching precisely so
 that can be *shown* rather than filtered out — a diagnostic axis, never a
 mask.
 
@@ -145,22 +145,22 @@ from the [Step 0 analysis](../plans/done/bottom_beaching.md)):
 
 | quantity (`surface_stokes`) | 2000 m | 750 m |
 |---|---|---|
-| stranded ≤ 30 / 90 / 180 d | 38.4 / 57.7 / 70.3 % | 35.4 / 54.4 / 67.3 % |
+| beached ≤ 30 / 90 / 180 d | 38.4 / 57.7 / 70.3 % | 35.4 / 54.4 / 67.3 % |
 | ≤ 180 d DJF / MAM / JJA / SON | 67.2 / 73.0 / 72.8 / 68.0 % | 63.9 / 70.1 / 69.9 / 65.0 % |
 | receiving hexes | 1 206 | 1 097 |
 | in-band particle-hours (rel.) | 1 | 0.67 |
 | strong-wave in-band hours (rel.); share of in-band | 1; 6.05 % | 0.88; 7.93 % |
 
-Sources: the 30 / 90 / 180 d row is `Exports/029/stranded_curve_surface_stokes_ALL_*`
+Sources: the 30 / 90 / 180 d row is `Exports/029/beached_curve_surface_stokes_ALL_*`
 (750 m; the 2000 m file, without the `_b750` suffix, is under
 `<outputs>/archive_pre_b750_20261117/Exports/029/`); seasons are `HEADLINE.md` table A
 (750 m) and table B (2000 m member `step_wc0p1_ts3_tcinf_tf1_tw0`); hexes
 count the features of `029_surface_stokes_ALL_*_T180d.geojson` (2000 m: archived alongside).
 
 The band cuts in-band hours by a third but keeps 88 % of the strong-wave
-in-band hours, so surface stranding moves by −3 points at 180 d, the same
+in-band hours, so surface beaching moves by −3 points at 180 d, the same
 shift in every season and well inside the interannual range; the 109 hexes
-lost held 0.6 % of the 2000 m stranded weight (Spearman 0.955 of per-hex
+lost held 0.6 % of the 2000 m beached weight (Spearman 0.955 of per-hex
 share). The bed regimes are more band-sensitive: pooled ALL at 180 d,
 `bottom` 37.2 → 22.6 % and `bottom_ub49` 21.9 → 8.0 % from 2000 m to 750 m
 (table B): the 750–2000 m ring holds a larger share of their strong-wave
@@ -209,7 +209,7 @@ forced into a class. **The production point is `trap_flat = 1`,
 much of the local shoreline is low and unconsolidated, and a stretch
 classified as pure wall retains nothing at all. Substrate is therefore a
 first-order term in the production physics, not a switched-off one — it
-decides *whether* a coastal hex can strand, while the wave field decides
+decides *whether* material can beach at a coastal hex, while the wave field decides
 *when*. A member with a weight other than 1 names both in its tag
 (`…_tf<flat>_tw<wall>`, `.` → `p`, so the production tag is
 `step_wc0p1_ts3_tcinf_tf1_tw0_b750`) and writes its own store files; the suffix is
@@ -225,10 +225,10 @@ preferentially on the flatter, more retentive coast, so the trap term
 sharpens the wave signal rather than cancelling it.
 
 `shore_type` in the store is a threshold label on the same fraction —
-`flat` where `ff ≥ 50` at the stranding hour, else `wall` — and stays
+`flat` where `ff ≥ 50` at the beaching hour, else `wall` — and stays
 diagnostic: it is a coarser cut than the rate, which varies continuously with
-`ff`, so a `wall`-labelled hex at `ff = 40` still strands at 0.4× the
-pure-flat rate. The `flat` share of stranded weight at the production
+`ff`, so a `wall`-labelled hex at `ff = 40` still takes beaching at 0.4× the
+pure-flat rate. The `flat` share of beached weight at the production
 weights against the inert ones (`033`) is the substrate term showing up in
 the deposition field rather than in the coastline's own composition.
 
@@ -244,11 +244,11 @@ summing the monthly partitions whose month falls in its `season` parameter
 |--------|---------|
 | `release_hex` | release hex of the drifter (`024a` key space) |
 | `release_doy` | release day-of-year of the originating zarr |
-| `beach_hex` | hex where the weight stranded; `-1` = never-beached residual |
+| `beach_hex` | hex where the weight beached; `-1` = never-beached residual |
 | `beach_age_bin` | `floor(deposit_age_days / age_bin_days)`; `-1` for residual |
-| `shore_type` | `flat` where the stranding site's `ff ≥ 50`, else `wall` (`none` for residual); diagnostic |
+| `shore_type` | `flat` where the beaching site's `ff ≥ 50`, else `wall` (`none` for residual); diagnostic |
 | `disp_bin` | `floor(disp_km / disp_bin_km)`; `-1` for residual. The sidecar saturates `disp` at 255 km, so the top bin pools everything beyond |
-| `weight` | summed stranded weight (expected particles) in the group |
+| `weight` | summed beached weight (expected particles) in the group |
 
 Deposits + residual per source hex sum to that hex's released drifter count, so
 the beached fraction is `sum(weight | beach_hex ≥ 0) / sum(weight)`. The
@@ -286,7 +286,7 @@ The reducer defaults: `w_c = 0.10` m/s, `τ_strong = 3 h`, `τ_calm = ∞`,
 `max_age_days = 180` — member tag `step_wc0p1_ts3_tcinf_tf1_tw0_b750`, the
 same for `surface_stokes`, `bottom` and `bottom_ub49`. `trap = ff/100`
 decides how much of each strong-wave hour a given shore can convert into
-stranding.
+beaching.
 
 ### Results
 
@@ -297,22 +297,22 @@ column; `HEADLINE.md` is `<outputs>/Headline/HEADLINE.md` ([`032`](../notebooks/
 
 | quantity | `surface_stokes` | `bottom` | `bottom_ub49` | source |
 |---|---|---|---|---|
-| stranded ≤ 30 / 90 / 180 d (%) | 35.4 / 54.4 / 67.3 | 6.7 / 14.6 / 22.6 | 2.7 / 5.2 / 8.0 | `029/stranded_curve_<regime>_ALL_*_b750.csv` |
+| beached ≤ 30 / 90 / 180 d (%) | 35.4 / 54.4 / 67.3 | 6.7 / 14.6 / 22.6 | 2.7 / 5.2 / 8.0 | `029/beached_curve_<regime>_ALL_*_b750.csv` |
 | per-year min–max at 180 d (%) | 62.0–73.5 | 19.6–25.4 | 7.0–9.3 | same; HEADLINE table A |
 | ≤ 180 d, DJF / MAM / JJA / SON releases (%) | 63.9 / 70.1 / 69.9 / 65.0 | 21.6 / 17.5 / 24.1 / 27.6 | 7.9 / 6.0 / 8.1 / 10.0 | HEADLINE table A |
 | spread across seasons (points) | 6.2 (DJF → MAM) | 10.0 (MAM → SON) | 4.0 (MAM → SON) | HEADLINE table A |
 | receiving hexes (of 43 601) | 1 097 | 876 | 689 | features of `029/029_<regime>_ALL_*_b750_T180d.geojson` |
-| Gini over receiving hexes; top-10 share (%) | 0.687; 13.4 | 0.749; 13.0 | 0.739; 16.3 | same geojsons, `stranded_weight` |
+| Gini over receiving hexes; top-10 share (%) | 0.687; 13.4 | 0.749; 13.0 | 0.739; 16.3 | same geojsons, `beached_weight` |
 | particle-time afloat ≤ 180 d, `Σw/Σn` | 0.499 | 0.863 | 0.950 | HEADLINE table C |
-| not stranded at 180 d, basin-wide (%) [year range] | 32.7 [26.5–38.0] | 77.4 [74.6–80.4] | 92.0 [90.7–93.0] | HEADLINE table G (`029/afloat_by_origin_*`) |
-| not stranded at 180 d by origin subbasin (%), lowest – highest | 0.2 (Gdansk Basin) – 80.1 (The Quark) | 28.0 (Great Belt) – 99.9 (Åland Sea) | 64.1 (Great Belt) – 100.0 (Åland Sea) | HEADLINE table G |
+| not beached at 180 d, basin-wide (%) [year range] | 32.7 [26.5–38.0] | 77.4 [74.6–80.4] | 92.0 [90.7–93.0] | HEADLINE table G (`029/afloat_by_origin_*`) |
+| not beached at 180 d by origin subbasin (%), lowest – highest | 0.2 (Gdansk Basin) – 80.1 (The Quark) | 28.0 (Great Belt) – 99.9 (Åland Sea) | 64.1 (Great Belt) – 100.0 (Åland Sea) | HEADLINE table G |
 
-"Not stranded" includes drifters that left the BSH domain and applies no
+"Not beached" includes drifters that left the BSH domain and applies no
 lifetime. The release season orders the surface total only weakly (6.2
 points) against the interannual range within one season (up to 23.1 points,
 SON); the bed regimes order the seasons more clearly, SON highest and MAM
 lowest. The cumulative curve with its interannual band is panel (a) of `035`;
-median stranding age and displacement per member are `031`'s stats panels
+median beaching age and displacement per member are `031`'s stats panels
 (`Figures/031/`), the `flat` share is `033`.
 
 The Gini is computed over hexes that *receive* weight — zero-weight hexes are
@@ -346,7 +346,7 @@ trap axis plus `w_c` 0.075 / 0.15 and `τ_calm` 365 d; 024g the trap axis. The
 2000 m production member is the only band sensitivity; the full 2000 m sweep
 would add a store per member and regime for no new axis.
 
-Stranded within 180 d, pooled ALL seasons and release years 2016–2024 (%;
+Beached within 180 d, pooled ALL seasons and release years 2016–2024 (%;
 `HEADLINE.md` table B, `_b750` unless noted; the full table adds the
 per-season columns and the interannual range):
 
@@ -386,11 +386,11 @@ tide-free basin gives drifting thalli little to lodge in — but it is the
 strongest statement the parameterisation can make. The intermediate members
 `…_tf1_tw0p25_b750` and `…_tf1_tw0p5_b750` bracket the cases where wall shore
 retains at a reduced but non-zero rate. Anything that depends on the
-*absolute* stranded amount, or on stranding at a specific wall-dominated
+*absolute* beached amount, or on beaching at a specific wall-dominated
 stretch, must be read across the trap axis rather than off production alone.
 
 **Bottom drifters use the surface criterion.** `bottom` and `bottom_ub49`
-strand on the surface onshore Stokes at their position, which assumes the
+beach on the surface onshore Stokes at their position, which assumes the
 wave orbital motion reaches the bed inside the 750 m band. Considered:
 scaling `w_on` by the linear-wave bed factor `sech(2kh)` (k from a mean wave
 period, h = H0); rejected by the authors in favour of one criterion for all
@@ -398,10 +398,10 @@ regimes, the narrow band standing in for shallowness.
 
 Real beaching is a surf/swash process below the BSH grid and coastline; where
 Fucus sits on the coarse (~5 km) grid the band is finer than the physics, so
-read the spatial *pattern*, not absolute rates or exact locations (stranding ≠
+read the spatial *pattern*, not absolute rates or exact locations (beaching ≠
 source proximity; López et al. 2017). Totals are highly parameter-sensitive — in
 the Baltic the beaching scheme can dominate the answer (Siht et al. 2025) — so
-the beached fraction is reported as a sweep range, not a value. Stranding is
+the beached fraction is reported as a sweep range, not a value. Beaching is
 terminal by design; beach-cast wrack in the tide-free Baltic is wind- and
 water-level remobilised (Hammann & Zimmer 2014), and a reversible resuspension
 timescale bounding that effect is deferred.

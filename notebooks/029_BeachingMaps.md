@@ -27,25 +27,25 @@ exceeds a threshold (`docs/beaching.md`). Its settings are baked into the
 reducer's opaque `member` tag, which selects the partitions read here and
 labels every figure; this notebook never parses the tag. Draws:
 
-1. **Where stranded, and by origin** — one figure, two maps side by side:
-   the stranded weight per `beach_hex` as a percentage of the released
+1. **Where beached, and by origin** — one figure, two maps side by side:
+   the beached weight per `beach_hex` as a percentage of the released
    water-seeded drifters (log scale), and per release hex the percentage of
-   its own drifters stranded by `origin_horizon_days` (linear 0–100), so
+   its own drifters beached by `origin_horizon_days` (linear 0–100), so
    sink and source read off one figure. HELCOM subbasin borders on every
    map; the subbasin codes, their key and the release sites are on `033`'s
    reference map.
-2. **Beaching age horizons** — cumulative where-stranded density for
-   strandings at ages < T (the beaching analogue of `026`'s horizons).
+2. **Beaching age horizons** — cumulative where-beached density for
+   beaching events at ages < T (the beaching analogue of `026`'s horizons).
 3. **Afloat by origin subbasin** — per HELCOM origin subbasin, the
-   percentage of its released drifters not yet stranded at each horizon,
+   percentage of its released drifters not yet beached at each horizon,
    pooled and with the per-release-year min–max; table + CSV.
-4. **Cumulative beached percentage vs. age** — the stranding time course,
+4. **Cumulative beached percentage vs. age** — the beaching time course,
    with the interannual min–max as a band around the pooled curve, exported
    as CSV for `035`'s combined time-series figure. Maps stay pooled; only
    the scalar-per-horizon curve carries the spread.
-5. **Displacement at stranding** — stranded share over `disp_bin`, the
+5. **Displacement at beaching** — beached share over `disp_bin`, the
    crow-flies displacement from release at the deposit step. Short-travel
-   strandings are a real outcome under a threshold rate model, never a
+   beaching events are a real outcome under a threshold rate model, never a
    mask.
 
 Every percentage is of the **released water-seeded drifters** of the
@@ -59,7 +59,7 @@ release sites are against the flat fraction where the weight lands, under
 this member and under a substrate-inert `contrast_member`.
 
 Figures are print-ready (full page width, 300 dpi); the per-horizon
-where-stranded field is exported as GeoJSON and the stranding curve as CSV.
+where-beached field is exported as GeoJSON and the beaching curve as CSV.
 
 ```python
 import json
@@ -117,11 +117,11 @@ contrast_member = "step_wc0p1_ts3_tcinf_b750"
 disp_bin_km = 10.0
 
 # Cumulative beaching age horizons (d) for the horizon maps and the afloat
-# table: strandings at ages < T. Each must be a multiple of age_bin_days and
+# table: beaching events at ages < T. Each must be a multiple of age_bin_days and
 # ≤ the store's max_age_days.
 time_horizons_days_csv = "30,60,90,180"
-# Age horizon (d) of the by-origin map beside the where-stranded map: per
-# release hex, the share of its drifters stranded at ages < T. Same rules as
+# Age horizon (d) of the by-origin map beside the where-beached map: per
+# release hex, the share of its drifters beached at ages < T. Same rules as
 # the horizons above.
 origin_horizon_days = 180
 
@@ -174,12 +174,12 @@ for h in time_horizons_days + [origin_horizon_days]:
         f"horizon {h} d is not a multiple of age_bin_days {age_bin_days} d"
     )
     # The horizon filter is cumulative-to-T (`beach_age_bin < h //
-    # age_bin_days`) — strandings in bins fully within T. A horizon below one
+    # age_bin_days`) — beaching events in bins fully within T. A horizon below one
     # age bin therefore selects nothing at all, which is a parameter mistake,
     # not an empty map.
     assert h >= age_bin_days, (
         f"horizon {h} d is shorter than one age bin ({age_bin_days} d), so no "
-        f"stranding bin falls within it — raise the horizon or lower "
+        f"beaching bin falls within it — raise the horizon or lower "
         f"age_bin_days in 024e and here"
     )
 
@@ -196,7 +196,7 @@ FIGURE_DPI = 300
 hex_seam_lw = 1.1 * 72 / FIGURE_DPI
 # Vertical inches a row of maps adds to its own height: the titles above, the
 # horizontal colorbar with its ticks and label below.
-STRANDED_DECOR_IN = 0.75
+BEACHED_DECOR_IN = 0.75
 # Subbasin borders, the same stroke on every map of the pipeline
 # (docs/visualisations.md): wide enough to read at print size, drawn over
 # every data layer (hexes, cells, release rings) and under the coastline
@@ -341,7 +341,7 @@ print(f"beaching rows: {len(beaching):,}; released drifters (Σweight) "
 
 # Rendering helpers
 
-`hex_gdf` sums the stranded weight over a hex column, converts it to a
+`hex_gdf` sums the beached weight over a hex column, converts it to a
 percentage of the released drifters and joins to the key geometry
 (dropping the `-1` sentinel); `hex_map` draws hex polygons, the HELCOM
 subbasin borders and the model coastline on a plain EPSG:4326 axis (as
@@ -359,7 +359,7 @@ cut to it.
 
 ```python
 def hex_gdf(df, hex_col):
-    """Stranded weight per hex (`weight`) and as a percentage of the released
+    """Beached weight per hex (`weight`) and as a percentage of the released
     drifters (`value`, the plotted column), joined to the key geometry."""
     grp = df[df[hex_col] >= 0].groupby(hex_col)["weight"].sum()
     return (
@@ -528,20 +528,20 @@ basin_borders = gpd.read_file(borders_path).geometry
 print(f"subbasin borders: {len(basin_borders)} subbasin pairs (006)")
 ```
 
-# Where stranded, and by origin
+# Where beached, and by origin
 
-**Left:** log-scale stranded share (% of released drifters) per stranding
+**Left:** log-scale beached share (% of released drifters) per beaching
 hex, summed over the store's remaining axes (`disp_bin`, and `shore_type`
 where the reducer emits it). Neither is shown on the maps: `shore_type` is a
 threshold label on the HELCOM BRISK + CLMS flat fraction `ff` at the
-stranding hour (`flat` if `ff >= 50%` else `wall`), a coarser cut than the
+beaching hour (`flat` if `ff >= 50%` else `wall`), a coarser cut than the
 rate itself, which scales continuously with `ff` through `trap_wall +
 (trap_flat - trap_wall)*ff/100` (production: `trap_flat = 1`, `trap_wall =
 0`, so the substrate signal is already inside the plotted weight);
 displacement gets its own figure below. The colorbar's `extend` arrow marks
 the hexes below the four-decade floor.
 
-**Right:** per release hex, the percentage of its own drifters stranded at
+**Right:** per release hex, the percentage of its own drifters beached at
 ages below `origin_horizon_days` — Σ `weight` over `beach_hex ≥ 0` and
 `beach_age_bin < origin_horizon_days // age_bin_days`, over Σ `weight`, per
 `release_hex`, pooled like the left panel — on a linear 0–100 scale. It
@@ -553,45 +553,45 @@ Two half-width maps side by side, each with its own colorbar under it at
 its width, the figure cut to its content (`fit_height`).
 
 ```python
-gdf_stranded = hex_gdf(beached, "beach_hex")
-strand_norm = log_norm(gdf_stranded["value"])
-below_floor = gdf_stranded["value"] < strand_norm.vmin
-print(f"stranding hexes: {len(gdf_stranded):,}; peak {strand_norm.vmax:.3g} %, "
-      f"floor {strand_norm.vmin:.3g} %; {int(below_floor.sum()):,} below the floor "
-      f"holding {100 * gdf_stranded['weight'][below_floor].sum() / gdf_stranded['weight'].sum():.2f} % "
-      f"of the stranded weight")
+gdf_beached = hex_gdf(beached, "beach_hex")
+beach_norm = log_norm(gdf_beached["value"])
+below_floor = gdf_beached["value"] < beach_norm.vmin
+print(f"beaching hexes: {len(gdf_beached):,}; peak {beach_norm.vmax:.3g} %, "
+      f"floor {beach_norm.vmin:.3g} %; {int(below_floor.sum()):,} below the floor "
+      f"holding {100 * gdf_beached['weight'][below_floor].sum() / gdf_beached['weight'].sum():.2f} % "
+      f"of the beached weight")
 
 released = beaching.groupby("release_hex")["weight"].sum().rename("released")
-stranded = (
+beached_by_h = (
     beached[beached["beach_age_bin"] < origin_horizon_days // age_bin_days]
-    .groupby("release_hex")["weight"].sum().rename("stranded")
+    .groupby("release_hex")["weight"].sum().rename("beached")
 )
 frac = (
-    pd.concat([released, stranded], axis=1).fillna({"stranded": 0})
-    .assign(value=lambda d: 100 * d["stranded"] / d["released"])
+    pd.concat([released, beached_by_h], axis=1).fillna({"beached": 0})
+    .assign(value=lambda d: 100 * d["beached"] / d["released"])
     .reset_index()
 )
 frac = frac[frac["release_hex"] >= 0].merge(
     key[["hex_id", "geometry"]], left_on="release_hex", right_on="hex_id"
 ).pipe(gpd.GeoDataFrame, geometry="geometry", crs="EPSG:4326")
-print(f"release hexes: {len(frac):,}; stranded by {origin_horizon_days} d per "
+print(f"release hexes: {len(frac):,}; beached by {origin_horizon_days} d per "
       f"release hex: median {frac['value'].median():.1f} %, quartiles "
       f"{frac['value'].quantile(0.25):.1f}–{frac['value'].quantile(0.75):.1f} %; "
-      f"pooled {100 * frac['stranded'].sum() / frac['released'].sum():.1f} %")
+      f"pooled {100 * frac['beached'].sum() / frac['released'].sum():.1f} %")
 
 fig, axes = plt.subplots(1, 2, layout="constrained")
 # Seed height only, generous on purpose: fit_height cuts it to the content.
-fig.set_size_inches(FIGURE_WIDTH_IN, FIGURE_WIDTH_IN / 2 / domain_aspect + 2 * STRANDED_DECOR_IN)
+fig.set_size_inches(FIGURE_WIDTH_IN, FIGURE_WIDTH_IN / 2 / domain_aspect + 2 * BEACHED_DECOR_IN)
 # The regime in the panel titles (a suptitle leaves a blank band under
 # fit_height's tight-bbox cut).
 regime_label = REGIME_LABELS.get(regime, regime)
-hex_map(gdf_stranded, axes[0], norm=strand_norm, title=f"{regime_label}: where stranded",
-        label="stranded (% of released)")
+hex_map(gdf_beached, axes[0], norm=beach_norm, title=f"{regime_label}: where beached",
+        label="beached (% of released)")
 # Pinned linear 0–100: a share of the hex's own releases, full range on any run.
 hex_map(frac, axes[1], norm=Normalize(vmin=0.0, vmax=100.0), title=f"{regime_label}: by release hex",
-        label=f"stranded by {origin_horizon_days} d (% of the hex's released)")
+        label=f"beached by {origin_horizon_days} d (% of the hex's released)")
 fit_height(fig)
-fig_path = figure_dir / f"WhereStranded_{regime}_r{hex_radius}m_{season}_{member}.png"
+fig_path = figure_dir / f"WhereBeached_{regime}_r{hex_radius}m_{season}_{member}.png"
 # Print-ready: fixed page width at 300 dpi (docs/visualisations.md).
 fig.savefig(fig_path, dpi=FIGURE_DPI)
 print(f"wrote {fig_path}")
@@ -615,9 +615,9 @@ Then three comparisons, all against the domain's own length-weighted mean:
   and weighted by the key's `fucus_area_m2`, plus the share of release cells
   whose hex is wall-like (`ff < 0.5`, the threshold the store's `shore_type`
   label uses).
-- **Sink substrate** — over the stranding hexes, weighted by stranded
+- **Sink substrate** — over the beaching hexes, weighted by beached
   weight, for `member` and for `contrast_member`.
-- **Per subbasin** — release cells against stranded weight, so the transport
+- **Per subbasin** — release cells against beached weight, so the transport
   direction is a table and not an impression of the map.
 
 Reading the two members together is what separates the two possible stories:
@@ -655,7 +655,7 @@ pass over its partitions reduced straight to `beach_hex → weight`, the
 production member's coming from the rows already in memory.
 
 ```python
-strand_by_hex = {member: beached.groupby("beach_hex")["weight"].sum()}
+beach_by_hex = {member: beached.groupby("beach_hex")["weight"].sum()}
 if contrast_member:
     parts = []
     contrast_attrs = []
@@ -664,15 +664,15 @@ if contrast_member:
         contrast_attrs.append(d.attrs)
         parts.append(d[d["beach_hex"] >= 0].groupby("beach_hex")["weight"].sum())
     # The two members differ in their rate model by design; they must share
-    # the window, or the comparison mixes stranding horizons.
+    # the window, or the comparison mixes beaching horizons.
     contrast_window = pooled_attrs(contrast_attrs, f"024e {contrast_member}")
     assert contrast_window["max_age_days"] == max_age_days, (
         f"{contrast_member} window {contrast_window['max_age_days']} d != "
         f"{member} window {max_age_days} d"
     )
-    strand_by_hex[contrast_member] = pd.concat(parts).groupby(level=0).sum()
-for tag, w in strand_by_hex.items():
-    print(f"{tag}: {len(w):,} stranding hexes, Σweight {w.sum():,.0f}")
+    beach_by_hex[contrast_member] = pd.concat(parts).groupby(level=0).sum()
+for tag, w in beach_by_hex.items():
+    print(f"{tag}: {len(w):,} beaching hexes, Σweight {w.sum():,.0f}")
 ```
 
 ```python
@@ -702,14 +702,14 @@ print(f"  release cells on a coastline-carrying hex: {int(cell_ff.notna().sum())
 print(f"  of those, on wall-like coast (ff < {FLAT_THRESHOLD}): "
       f"{100 * (cell_ff < FLAT_THRESHOLD).sum() / cell_ff.notna().sum():.1f} %")
 
-for tag, w in strand_by_hex.items():
+for tag, w in beach_by_hex.items():
     d = w.rename("weight").to_frame().join(shore)
     on_coast = d[d["flat_fraction"].notna()]
     print(f"\nSINK — member {tag}")
-    print(f"  stranded weight on coastline-carrying hexes: "
+    print(f"  beached weight on coastline-carrying hexes: "
           f"{100 * on_coast['weight'].sum() / d['weight'].sum():.1f} % of "
           f"{d['weight'].sum():,.0f}")
-    print(f"  mean flat fraction, stranded-weight-wtd: "
+    print(f"  mean flat fraction, beached-weight-wtd: "
           f"{np.average(on_coast['flat_fraction'], weights=on_coast['weight']):.3f}")
     print(f"  weight landing on flat coast (ff >= {FLAT_THRESHOLD}): "
           f"{100 * on_coast.loc[on_coast['flat_fraction'] >= FLAT_THRESHOLD, 'weight'].sum() / on_coast['weight'].sum():.1f} %")
@@ -717,7 +717,7 @@ for tag, w in strand_by_hex.items():
 
 # Source and sink per subbasin
 
-Release cells against stranded weight, both labelled by the HELCOM subbasin
+Release cells against beached weight, both labelled by the HELCOM subbasin
 of their hex. The HELCOM polygons leave a coastal hex centred on land or
 inside an archipelago unassigned, which is a large share of both columns
 here, so the percentages are shares **of the assigned rows** and the
@@ -729,7 +729,7 @@ cell_subbasin = pd.Series(release_hex_of_cell).map(subbasin_of_hex)
 per_sub = pd.DataFrame(
     {"cells": cell_subbasin[cell_subbasin >= 0].map(subbasin_name).value_counts()}
 )
-for tag, w in strand_by_hex.items():
+for tag, w in beach_by_hex.items():
     sub = w.index.map(subbasin_of_hex)
     # float64: the store's weight is float32, and a float32 share prints as
     # 49.290001 however it is rounded.
@@ -739,23 +739,23 @@ for tag, w in strand_by_hex.items():
 per_sub = per_sub.fillna(0.0).sort_values("cells", ascending=False)
 table = pd.DataFrame({"source cells": per_sub["cells"].astype(int)})
 table["source %"] = 100 * per_sub["cells"] / per_sub["cells"].sum()
-for tag in strand_by_hex:
+for tag in beach_by_hex:
     table[f"sink % ({tag})"] = 100 * per_sub[tag] / per_sub[tag].sum()
 print(table.round(2).to_string())
 
 unassigned_src = float((cell_subbasin < 0).sum() / len(release_hex_of_cell))
 print(f"\nrelease cells HELCOM leaves unassigned: {100 * unassigned_src:.1f} %")
-for tag, w in strand_by_hex.items():
+for tag, w in beach_by_hex.items():
     u = w[w.index.map(subbasin_of_hex) < 0].sum() / w.sum()
-    print(f"stranded weight HELCOM leaves unassigned ({tag}): {100 * u:.1f} %")
+    print(f"beached weight HELCOM leaves unassigned ({tag}): {100 * u:.1f} %")
 ```
 
 # Beaching age horizons
 
-Cumulative where-stranded density for strandings at ages < T, as a
+Cumulative where-beached density for beaching events at ages < T, as a
 percentage of all released drifters. `beach_age_bin` bins age at
 `age_bin_days`, so horizon T keeps `beach_age_bin < T // age_bin_days`
-(strandings in bins fully within T). Every panel is on the where-stranded
+(beaching events in bins fully within T). Every panel is on the where-beached
 map's `LogNorm` — the horizons are cumulative, so the full-window deposit is
 the largest any panel reaches — with one shared colorbar under the row, so
 the fill-in over time reads on the same scale as the map above.
@@ -773,13 +773,13 @@ fig, axes = plt.subplots(1, ncols, layout="constrained", squeeze=False)
 # Each map takes a full column (no per-panel colorbar), plus the titles above
 # and the shared colorbar band below.
 fig.set_size_inches(
-    FIGURE_WIDTH_IN, FIGURE_WIDTH_IN / ncols / domain_aspect + STRANDED_DECOR_IN
+    FIGURE_WIDTH_IN, FIGURE_WIDTH_IN / ncols / domain_aspect + BEACHED_DECOR_IN
 )
 for ax, h in zip(axes.flat, time_horizons_days):
-    hex_map(gdfs[h], ax, norm=strand_norm, title=f"stranded by {h} d", cbar=False)
+    hex_map(gdfs[h], ax, norm=beach_norm, title=f"beached by {h} d", cbar=False)
 fig.colorbar(
-    ScalarMappable(norm=strand_norm), ax=axes, location="bottom",
-    extend=extend_of(all_h, strand_norm), label="stranded (% of released)",
+    ScalarMappable(norm=beach_norm), ax=axes, location="bottom",
+    extend=extend_of(all_h, beach_norm), label="beached (% of released)",
 )
 fig_path = figure_dir / f"BeachingHorizons_{regime}_r{hex_radius}m_{season}_{member}.png"
 # Print-ready: fixed page width at 300 dpi (docs/visualisations.md).
@@ -790,8 +790,8 @@ plt.show()
 
 # GeoJSON export of the per-horizon deposit
 
-One file per age horizon: the cumulative stranded weight per hex
-(`stranded_weight`, expected particles) and the same as a percentage of the
+One file per age horizon: the cumulative beached weight per hex
+(`beached_weight`, expected particles) and the same as a percentage of the
 released drifters (`pct_released`, the mapped value), with the 024a
 geometry, EPSG:4326 — the horizon panels above in a form collaborators can
 open in R or QGIS.
@@ -800,7 +800,7 @@ open in R or QGIS.
 for h in time_horizons_days:
     g = (
         gdfs[h]
-        .rename(columns={"weight": "stranded_weight", "value": "pct_released"})
+        .rename(columns={"weight": "beached_weight", "value": "pct_released"})
         .drop(columns="hex_id")
     )
     export_path = export_dir / f"029_{regime}_{season}_{member}_T{h}d.geojson"
@@ -812,14 +812,14 @@ for h in time_horizons_days:
 # Afloat by origin subbasin
 
 Per HELCOM origin subbasin (the key's `helcom_subbasin` of `release_hex`),
-the percentage of its released drifters **not yet stranded** at each
+the percentage of its released drifters **not yet beached** at each
 horizon `T`:
 
 `afloat(T) = 100 · (Σweight − Σweight[beach_hex ≥ 0 & beach_age_bin < T / age_bin_days]) / Σweight`
 
 with Σweight the origin's released drifters (deposits + residual). Pooled
 over every release year from the summed weights, plus the min–max of the
-same reduction per release year. "Afloat" is everything not stranded: it
+same reduction per release year. "Afloat" is everything not beached: it
 includes drifters that left the BSH domain, and no lifetime or sinking is
 applied — a biological loss would have to be multiplied in downstream.
 Origin `-1` (a release hex outside every named polygon) is kept as its own
@@ -830,23 +830,23 @@ basin-wide value.
 origin_of_hex = key.set_index("hex_id")["helcom_subbasin"]
 origin = beaching["release_hex"].map(origin_of_hex).fillna(-1).astype(int)
 
-# Released and stranded-by-T weight per (origin, release_year, horizon).
+# Released and beached-by-T weight per (origin, release_year, horizon).
 rows = []
 for h in time_horizons_days:
-    stranded = (beaching["beach_hex"] >= 0) & (beaching["beach_age_bin"] < h // age_bin_days)
+    is_beached = (beaching["beach_hex"] >= 0) & (beaching["beach_age_bin"] < h // age_bin_days)
     rows.append(
         beaching[["release_year", "weight"]]
-        .assign(origin=origin, stranded=beaching["weight"].where(stranded, 0.0))
-        .groupby(["origin", "release_year"])[["weight", "stranded"]].sum()
+        .assign(origin=origin, beached=beaching["weight"].where(is_beached, 0.0))
+        .groupby(["origin", "release_year"])[["weight", "beached"]].sum()
         .assign(horizon_days=h)
     )
 afloat_year = pd.concat(rows).reset_index()
-afloat_year["afloat"] = afloat_year["weight"] - afloat_year["stranded"]
+afloat_year["afloat"] = afloat_year["weight"] - afloat_year["beached"]
 afloat_year = pd.concat(
     [
         afloat_year,
         afloat_year.groupby(["release_year", "horizon_days"], as_index=False)[
-            ["weight", "stranded", "afloat"]
+            ["weight", "beached", "afloat"]
         ].sum().assign(origin="all"),
     ],
     ignore_index=True,
@@ -873,11 +873,11 @@ afloat_path = export_dir / f"afloat_by_origin_{regime}_{season}_{member}.csv"
 with afloat_path.open("w") as fh:
     fh.write(
         f"# 029_BeachingMaps: percentage of each origin subbasin's released "
-        f"water-seeded drifters not stranded by age horizon_days "
+        f"water-seeded drifters not beached by age horizon_days "
         f"(regime {regime}, season {season}, member {member}, release years "
         f"{pooled_years[0]}-{pooled_years[-1]}, reduction window "
         f"{max_age_days} d)\n"
-        "# afloat = released - stranded at ages < horizon_days; it includes "
+        "# afloat = released - beached at ages < horizon_days; it includes "
         "drifters that left the BSH domain, and no lifetime or sinking is "
         "applied\n"
         "# afloat_pct pools the release years (summed weights); "
@@ -924,36 +924,36 @@ print(f"origin -1 holds {100 * share_outside:.1f} % of the released drifters")
 
 # Cumulative beached percentage vs. age
 
-Percentage of all released drifters stranded by each elapsed-time horizon —
-the stranding time course, summed over the store's other axes. The pooled
+Percentage of all released drifters beached by each elapsed-time horizon —
+the beaching time course, summed over the store's other axes. The pooled
 curve is drawn with the **interannual min–max** as a shaded band: the
 per-year curves are the same reduction restricted to one `release_year`, so
 the band is the honest spread behind the single pooled number. Every curve
-runs over the full age axis of the window, a bin without strandings
+runs over the full age axis of the window, a bin without beaching events
 carrying the cumulative value of the bin before, so the per-year band
 compares bin for bin.
 
 The curve is exported as
-`Exports/029/stranded_curve_<regime>_<season>_<member>.csv` (`age_days` =
-the age-bin right edge T, stranding at ages < T; pooled %; per-year min and
+`Exports/029/beached_curve_<regime>_<season>_<member>.csv` (`age_days` =
+the age-bin right edge T, beaching at ages < T; pooled %; per-year min and
 max), which `035` draws above its area panels on one age axis. The per-year
 curves behind the band go long-form (one row per age and release year, like
 026's per-year area rows) to
-`Exports/029/stranded_curve_by_year_<regime>_<season>_<member>.csv`.
+`Exports/029/beached_curve_by_year_<regime>_<season>_<member>.csv`.
 
 ```python
 age_bins = pd.RangeIndex(max_age_days // age_bin_days)
 
 
 def beached_fraction_curve(df):
-    """Cumulative stranded weight as % of released, at each age-bin right edge."""
+    """Cumulative beached weight as % of released, at each age-bin right edge."""
     b = df[df["beach_hex"] >= 0]
     total = float(df["weight"].sum())
     per_bin = b.groupby("beach_age_bin")["weight"].sum().reindex(age_bins, fill_value=0.0)
     return pd.Series(
         100 * per_bin.cumsum().to_numpy() / max(total, 1.0),
         index=pd.Index((age_bins.to_numpy() + 1) * age_bin_days, name="age (days)"),
-        name="stranded (% of released)",
+        name="beached (% of released)",
     )
 
 
@@ -964,21 +964,21 @@ curve_per_year = pd.DataFrame(
 
 curve_table = pd.DataFrame(
     {
-        "stranded_pct": curve,
-        "stranded_pct_year_min": curve_per_year.min(axis=1),
-        "stranded_pct_year_max": curve_per_year.max(axis=1),
+        "beached_pct": curve,
+        "beached_pct_year_min": curve_per_year.min(axis=1),
+        "beached_pct_year_max": curve_per_year.max(axis=1),
         "n_years": curve_per_year.shape[1],
     }
 ).rename_axis("age_days")
-curve_path = export_dir / f"stranded_curve_{regime}_{season}_{member}.csv"
+curve_path = export_dir / f"beached_curve_{regime}_{season}_{member}.csv"
 with curve_path.open("w") as fh:
     fh.write(
         f"# 029_BeachingMaps: cumulative percentage of the released water-seeded "
-        f"drifters stranded at ages < age_days (regime {regime}, season {season}, "
+        f"drifters beached at ages < age_days (regime {regime}, season {season}, "
         f"member {member}, release years {pooled_years[0]}-{pooled_years[-1]}, "
         f"age bin {age_bin_days} d, reduction window {max_age_days} d)\n"
-        "# stranded_pct pools the release years (summed weights); "
-        "stranded_pct_year_min/max are the per-release-year range\n"
+        "# beached_pct pools the release years (summed weights); "
+        "beached_pct_year_min/max are the per-release-year range\n"
     )
     curve_table.to_csv(fh)
 print(f"wrote {curve_path} ({len(curve_table)} ages)")
@@ -986,15 +986,15 @@ print(f"wrote {curve_path} ({len(curve_table)} ages)")
 curve_by_year = (
     curve_per_year.rename_axis(index="age_days", columns="release_year")
     .stack()
-    .rename("stranded_pct")
+    .rename("beached_pct")
     .reset_index()
     .sort_values(["age_days", "release_year"])
 )
-curve_by_year_path = export_dir / f"stranded_curve_by_year_{regime}_{season}_{member}.csv"
+curve_by_year_path = export_dir / f"beached_curve_by_year_{regime}_{season}_{member}.csv"
 with curve_by_year_path.open("w") as fh:
     fh.write(
         f"# 029_BeachingMaps: cumulative percentage of the released water-seeded "
-        f"drifters of one release year stranded at ages < age_days (regime {regime}, "
+        f"drifters of one release year beached at ages < age_days (regime {regime}, "
         f"season {season}, member {member}, release years "
         f"{pooled_years[0]}-{pooled_years[-1]}, age bin {age_bin_days} d, "
         f"reduction window {max_age_days} d)\n"
@@ -1010,10 +1010,10 @@ fig, ax = plt.subplots(layout="constrained")
 fig.set_size_inches(FIGURE_WIDTH_IN, 0.45 * FIGURE_WIDTH_IN)
 curve.plot(ax=ax)
 ax.fill_between(
-    curve.index, curve_table["stranded_pct_year_min"], curve_table["stranded_pct_year_max"],
+    curve.index, curve_table["beached_pct_year_min"], curve_table["beached_pct_year_max"],
     alpha=0.3, label=f"interannual range ({pooled_years[0]}–{pooled_years[-1]})",
 )
-ax.set_ylabel("stranded (% of released)")
+ax.set_ylabel("beached (% of released)")
 ax.legend()
 fig_path = figure_dir / f"BeachedFractionCurve_{regime}_r{hex_radius}m_{season}_{member}.png"
 # Print-ready: fixed page width at 300 dpi (docs/visualisations.md).
@@ -1022,13 +1022,13 @@ print(f"wrote {fig_path}")
 plt.show()
 ```
 
-# Displacement at stranding
+# Displacement at beaching
 
-Stranded share (% of released drifters) over `disp_bin` — the crow-flies
+Beached share (% of released drifters) over `disp_bin` — the crow-flies
 displacement from the release point at the deposit step, in `disp_bin_km`
 bins — pooled over every source hex. The residual (never-beached) rows carry `disp_bin = -1` and drop
-out with the `beach_hex = -1` filter. Short-displacement strandings are kept: a
-strong-wave event stranding freshly released material near home is a real
+out with the `beach_hex = -1` filter. Short-displacement beaching events are kept: a
+strong-wave event beaching freshly released material near home is a real
 outcome of the threshold rate model, not an artefact to mask.
 
 ```python
@@ -1045,12 +1045,12 @@ fig.set_size_inches(FIGURE_WIDTH_IN, 0.45 * FIGURE_WIDTH_IN)
 # the histogram it is; a categorical bar plot would label every bin and the
 # axis runs to hundreds of bins (docs/visualisations.md).
 disp_weight.plot(ax=ax, drawstyle="steps-mid")
-ax.set_ylabel("stranded (% of released)")
-fig_path = figure_dir / f"StrandingTravelDistance_{regime}_r{hex_radius}m_{season}_{member}.png"
+ax.set_ylabel("beached (% of released)")
+fig_path = figure_dir / f"BeachingTravelDistance_{regime}_r{hex_radius}m_{season}_{member}.png"
 # Print-ready: fixed page width at 300 dpi (docs/visualisations.md).
 fig.savefig(fig_path, dpi=FIGURE_DPI)
 print(f"wrote {fig_path}")
-print(f"weight-weighted median displacement at stranding: {median_disp:.1f} km")
+print(f"weight-weighted median displacement at beaching: {median_disp:.1f} km")
 plt.show()
 ```
 
@@ -1064,14 +1064,14 @@ print(f"regime={regime}, hex_radius={hex_radius} m, season={season} "
 print(f"  drifters (Σweight): {total_released:,.0f}")
 print(f"  beached:           {n_beached:,.0f} "
       f"({100 * n_beached / max(total_released, 1):.1f}%)")
-print(f"  stranding hexes:   {beached['beach_hex'].nunique():,}")
+print(f"  beaching hexes:   {beached['beach_hex'].nunique():,}")
 print(f"  source hexes:      {frac['release_hex'].nunique():,}")
-print(f"  stranded by {origin_horizon_days} d, per release hex: median "
+print(f"  beached by {origin_horizon_days} d, per release hex: median "
       f"{frac['value'].median():.1f} %")
-print(f"  median displacement at stranding: {median_disp:,.1f} km")
+print(f"  median displacement at beaching: {median_disp:,.1f} km")
 print(f"  member:            {member}")
-print("  cumulative stranded % of released by age (pooled, interannual min–max):")
+print("  cumulative beached % of released by age (pooled, interannual min–max):")
 for t, row in curve_table.iterrows():
-    print(f"    {t:>5} d: {row['stranded_pct']:6.2f} %  "
-          f"[{row['stranded_pct_year_min']:6.2f} .. {row['stranded_pct_year_max']:6.2f}]")
+    print(f"    {t:>5} d: {row['beached_pct']:6.2f} %  "
+          f"[{row['beached_pct_year_min']:6.2f} .. {row['beached_pct_year_max']:6.2f}]")
 ```

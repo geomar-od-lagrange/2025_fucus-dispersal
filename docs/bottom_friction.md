@@ -77,7 +77,7 @@ Downstream, `bottom_ub49` is one more regime for every stage: 024/024b/024c,
 the beaching branch (024d–g, 029–031, same criterion as every regime,
 [beaching.md](beaching.md)) and the survival-weighted 025–028 consumers.
 `scripts/025-031_ConsumersAll_job.sh` runs it by default and adds 034, which
-compares `bottom` and `bottom_ub49` in area and in stranded %.
+compares `bottom` and `bottom_ub49` in area and in beached %.
 
 ## Considered, rejected
 

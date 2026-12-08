@@ -9,7 +9,7 @@
 set -euo pipefail
 
 # Lightweight: reads 026's area CSVs (Exports/026/026_areas_*.csv) and 029's
-# beaching curves (Exports/029/stranded_curve_*.csv), no parquet. Draws the
+# beaching curves (Exports/029/beached_curve_*.csv), no parquet. Draws the
 # beached share, the area holding 90 % of particle-time and its square root
 # against the cumulative age, one line per regime (surface_stokes and
 # bottom_ub49, both at `member`), for one release season.
@@ -29,7 +29,7 @@ member="${3:-step_wc0p1_ts3_tcinf_tf1_tw0_b750}"
 # "regimes" (one season, one line per regime) or "seasons" (one swarm per
 # checkpoint, one point per regime × release season × release year; season is
 # then ignored; also reads 029's per-year curves
-# Exports/029/stranded_curve_by_year_*.csv).
+# Exports/029/beached_curve_by_year_*.csv).
 layout="${4:-regimes}"
 output_root=/gxfs_work/geomar/smomw122/2025_fucus_dispersal_outputs
 

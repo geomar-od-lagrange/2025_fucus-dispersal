@@ -17,7 +17,7 @@ the local shoreline is; weight sitting in a wave-exposed band off a rock coast
 loses nothing. `A` grows only inside the near-shore band, so open-water
 residence is undiluted while weight lingering in a wave-exposed band off flat
 shore decays fast. This is the occupancy analogue of
-024e's fractional stranding: **024e records where the weight leaves
+024e's fractional beaching: **024e records where the weight leaves
 (`beach_hex`); 024f records where the still-drifting weight is
 (`target_hex`)**. **No lifetime is applied**: `max_age_days` is a reduction
 window, and the store stays resolved per `age_bin`, so a biological survival
@@ -49,7 +49,7 @@ the origin axis (`helcom_subbasin` of the release hex). Partitioned per
 across `release_doy`/month/year. The `_<member>` tag is the same rate-model
 string `024e` builds (production: `step_wc0p1_ts3_tcinf_tf1_tw0_b750`), and `030`
 takes it as an opaque `member` parameter. `024f` must be run at the same rate
-parameters as `024e` and `024g`, or the survival and stranding stores describe
+parameters as `024e` and `024g`, or the survival and beaching stores describe
 different models.
 
 | column | meaning |
@@ -124,7 +124,7 @@ routed past exposed rock coast survives where the substrate-inert member
 ## Cross-references
 
 - [beaching.md](beaching.md) — the shared sidecar, rate model and the endpoint
-  (stranding) counterpart store.
+  (beaching) counterpart store.
 - [hexbinning_and_connectivity.md](hexbinning_and_connectivity.md) — the plain
   occupancy (024 counts) this re-weights, and the key schema.
 - [visualisations.md](visualisations.md) — `030`'s plot rationale.

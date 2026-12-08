@@ -11,15 +11,15 @@ set -euo pipefail
 # Lightweight: reads 026's median-age GeoJSONs
 # (Exports/026/026_medianage_<regime>_<season>_<tag>.geojson), no parquet.
 # Draws median-age maps, three figures of at most two maps across (one page):
-#   both:     columns with | without stranding, one row per regime --
+#   both:     columns with | without beaching, one row per regime --
 #             surface + Stokes drift and bottom; bottom with bed friction;
-#   weighted: with stranding only, one row -- surface + Stokes drift beside
+#   weighted: with beaching only, one row -- surface + Stokes drift beside
 #             bottom with bed friction.
 # Run after 026 at `member` and unweighted for every regime.
 # Submit once per (season, hex_radius), e.g.:
 #   sbatch scripts/037_MedianAgeGrid_job.sh ALL 6000 step_wc0p1_ts3_tcinf_tf1_tw0_b750
 # season is one of DJF / MAM / JJA / SON / ALL. member is the 024f rate-model
-# member of the "with stranding" column. hex_radius only labels the figure:
+# member of the "with beaching" column. hex_radius only labels the figure:
 # the GeoJSON names carry none.
 
 season="${1:-ALL}"

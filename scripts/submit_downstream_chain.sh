@@ -10,12 +10,12 @@
 #
 #   A  024 counts + 024b distance + 024c connectivity, one triple per
 #      (regime, year), via scripts/submit_aggregates.sh.
-#      afterany on that pair's own 010 job -- afterok would strand the whole
+#      afterany on that pair's own 010 job -- afterok would stall the whole
 #      chain on one failed release year, and the notebooks discover the
 #      trajectory zarrs that exist rather than demanding a full 73.
 #   B  024d beaching sidecars, one job per chain regime over every zarr of
 #      that regime on disk, afterany on that regime's 010 jobs. Every regime
-#      strands under the same surface-Stokes criterion (docs/beaching.md).
+#      beaches under the same surface-Stokes criterion (docs/beaching.md).
 #   C  024e/024f/024g reducers (scripts/submit_024efg.sh), one job per
 #      regime, afterok on that regime's B -- a reducer over a half-written
 #      sidecar set is not worth having.
@@ -203,7 +203,7 @@ while [ -z "${ADOPT_A:-}" ] && read -r regime year dep; do
 done <<< "${pairs}"
 
 # --- stage B: beaching sidecars, one 024d job per regime -----------------
-# Every regime strands under the same surface-Stokes criterion
+# Every regime beaches under the same surface-Stokes criterion
 # (docs/beaching.md), so every chain regime gets its sidecars.
 declare -A b_ids=()
 if [ -n "${ADOPT_B:-}" ]; then

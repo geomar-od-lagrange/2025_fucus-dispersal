@@ -104,7 +104,7 @@ age_bin_days = 10
 output_dt_hours = 1
 
 # Rate model: a two-state hazard. Nothing happens below the onshore-Stokes
-# threshold `w_c`, and in-band particles strand on a `tau_strong_hours`
+# threshold `w_c`, and in-band particles beach on a `tau_strong_hours`
 # timescale above it, plus an optional forcing-independent background
 # `tau_calm_days`.
 

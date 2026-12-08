@@ -15,7 +15,7 @@
 # ---
 
 # %% [markdown]
-# # Mean particle density along the friction / stranding chain
+# # Mean particle density along the friction / beaching chain
 #
 # 026's mean-particle-density maps (code `dilution`) at one horizon, laid out
 # as chains of model choices, one figure per chain, one panel per step:
@@ -23,7 +23,7 @@
 # - **friction**: bottom unweighted → bottom with bed friction (`bottom_ub49`)
 #   unweighted → the same survival-weighted by the 024f rate-model member
 #   `member`;
-# - **stranding**: surface + Stokes drift unweighted → survival-weighted.
+# - **beaching**: surface + Stokes drift unweighted → survival-weighted.
 #
 # Both figures share 026's density scale, so a colour means the same density
 # on either and on 026's maps.
@@ -56,7 +56,7 @@ from shapely.ops import unary_union
 data_root = "../data"
 # Read root of 026's exports; write root for the figure.
 output_root = "../output"
-# 024f rate-model member of the "+ stranding" panels: the 026 weighting tag
+# 024f rate-model member of the "+ beaching" panels: the 026 weighting tag
 # of their exports. Every other panel reads `unweighted`.
 member = "step_wc0p1_ts3_tcinf_tf1_tw0_b750"
 # Release season: DJF, MAM, JJA, SON or ALL.
@@ -96,7 +96,7 @@ REGIME_LABELS = {
     "bottom": "bottom",
     "bottom_ub49": "bottom, bed friction",
 }
-WEIGHTING_LABELS = {member: "with stranding", "unweighted": "without stranding"}
+WEIGHTING_LABELS = {member: "with beaching", "unweighted": "without beaching"}
 # One figure per chain, one row of panels, left to right.
 CHAINS = {
     "friction": [
@@ -104,7 +104,7 @@ CHAINS = {
         ("bottom_ub49", "unweighted"),
         ("bottom_ub49", member),
     ],
-    "stranding": [
+    "beaching": [
         ("surface_stokes", "unweighted"),
         ("surface_stokes", member),
     ],

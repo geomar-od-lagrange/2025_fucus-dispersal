@@ -47,8 +47,8 @@ Two views per horizon:
   key), labelled **mean particle density** (km⁻²): the **released** particle-time over `[0, T)` is
   `N_released · T`, so the value is the probability that a released
   particle, observed at a random moment of its first `T` days, is adrift
-  (not stranded) in that km² of water. A transfer function — multiplied by a site's released biomass it gives
-  the time-mean biomass per km² over `[0, T)` — so stranding loss (survival weights) and domain
+  (not beached) in that km² of water. A transfer function — multiplied by a site's released biomass it gives
+  the time-mean biomass per km² over `[0, T)` — so beaching loss (survival weights) and domain
   exits lower it instead of being normalised away, and Σ dilution · area
   ≤ 1. The fixed log scale shared by every occupancy figure of the
   pipeline (`dilution_floor` to `dilution_top`, two classes per decade).
@@ -115,9 +115,9 @@ area_quantiles_csv = "0.9"
 # keep it.
 dilution_min_water_fraction = 0.1
 
-# Floor and top of the occupancy colour scale, time-mean occupancy
-# probability (km⁻²), whole decades. The same in every occupancy figure
-# (026, 026a, 034): the authors' fixed scale, two classes per decade
+# Floor and top of the density colour scale, mean particle density
+# (km⁻²), whole decades. The same in every density figure
+# (026, 026a, 034, 040): the authors' fixed scale, two classes per decade
 # (docs/visualisations.md). Every hex with weight is drawn: values below the
 # floor take the under colour, values above the top the over colour; white is
 # "no particles", or a hex below `dilution_min_water_fraction` water.
@@ -185,7 +185,7 @@ REGIME_LABELS = {
     "bottom": "bottom",
     "bottom_ub49": "bottom, bed friction",
 }
-figure_label = f"{REGIME_LABELS.get(regime, regime)}, {'with' if member else 'without'} stranding"
+figure_label = f"{REGIME_LABELS.get(regime, regime)}, {'with' if member else 'without'} beaching"
 print(f"regime={regime}, season={season}, member={member_tag}, window [0, {max_age_days}) d")
 
 # Print-ready output: every saved figure is one full text-width (180 mm)
@@ -641,7 +641,7 @@ gdfs = {
     for h in time_horizons_days
 }
 for h in time_horizons_days:
-    # Σ mapped weight / released particle-time: what stranding (survival
+    # Σ mapped weight / released particle-time: what beaching (survival
     # weights) and domain exits have taken by T. Σ dilution · area is the
     # same ratio minus the hexes without dilution (zero-water and slivers).
     print(
@@ -862,7 +862,7 @@ interannual range (a pooled value need not lie inside it).
 
 The area keeps its own normalisation (shares of the weight present, not
 of the released particle-time): it measures the shape of the cloud that
-is there, and stranding loss would otherwise shrink it for the wrong
+is there, and beaching loss would otherwise shrink it for the wrong
 reason.
 
 The table runs at `area_horizons_days` (default: every age-bin edge), not

@@ -298,7 +298,7 @@ print(f"025/026 weighting per regime: {heatmap_tag}")
 # list of `(store kind, regime, member)` sources per product (`member = None`:
 # every member, for the sweep); the 025/026 family derives from 024f at the
 # production member where the regime is weighted, from the 024 counts
-# otherwise. 035 draws 026's area CSVs and 029's stranding curves rather
+# otherwise. 035 draws 026's area CSVs and 029's beaching curves rather
 # than a store, so its sources are those CSVs, each with its own store
 # sources: a 035 figure drawn from a stale CSV is stale however new it is. Considered recording the input
 # partitions' build ids in every product and comparing those; rejected,
@@ -426,7 +426,7 @@ print(coverage.to_string(index=False))
 # through a concat of differing frames). Within a member every partition must
 # agree on the window, the binning and the rate-model point; across members
 # the rate model differs by design, but the window and binning must not, or
-# table B would compare stranding over different elapsed times.
+# table B would compare beaching over different elapsed times.
 
 # %%
 # Keys every pooled partition of one member must share. Provenance (builder,
@@ -650,8 +650,8 @@ for regime in beaching_regimes:
             continue
         counts = pd.read_csv(paths["n_obs"])
         unweighted = pd.read_csv(paths["unweighted"])
-        # 028 adds a target "stranded" row to weighted CSVs; it is not a subbasin.
-        weighted = pd.read_csv(paths["weighted"]).query("target_subbasin != 'stranded'")
+        # 028 adds a target "beached" row to weighted CSVs; it is not a subbasin.
+        weighted = pd.read_csv(paths["weighted"]).query("target_subbasin != 'beached'")
         by_origin = counts.groupby("origin_subbasin")["n_obs"].sum()
         share = 100.0 * by_origin / by_origin.sum()
         for origin in share.nlargest(n_top_origins).index:
@@ -845,7 +845,7 @@ if not areas.empty:
 # # Table G — afloat by origin subbasin
 #
 # `029` writes, per `(regime, season, member)`, the percentage of each HELCOM
-# origin subbasin's released water-seeded drifters not yet stranded by each
+# origin subbasin's released water-seeded drifters not yet beached by each
 # horizon, pooled over the release years and with the per-year min–max.
 # "Afloat" includes drifters that left the BSH domain, and no lifetime or
 # sinking is applied (the CSV's header says so too). The table shows the
@@ -1024,7 +1024,7 @@ figure_specs = [
     ),
     dict(
         notebook="035", stem="AreaTimeSeries_{pooled}_r{radius}m", name="area_time_series_{pooled}",
-        # 035 draws 026's area CSVs and 029's stranding curves, so it is
+        # 035 draws 026's area CSVs and 029's beaching curves, so it is
         # only as fresh as they are.
         sources=[
             (
@@ -1035,35 +1035,35 @@ figure_specs = [
         ]
         + [
             (
-                export_root / "029" / f"stranded_curve_{r}_{pooled_season}_{member}.csv",
+                export_root / "029" / f"beached_curve_{r}_{pooled_season}_{member}.csv",
                 [("beaching", r, member)],
             )
             for r in beaching_regimes
         ],
-        note="Stranded % of the released drifters by age T (top), table F's area (middle) and its "
+        note="Beached % of the released drifters by age T (top), table F's area (middle) and its "
         "square root (bottom) against the cumulative horizon T (ages in [0, T)) at every age-bin "
-        "edge, one line per regime (stranding at the production member, areas at the regime's "
+        "edge, one line per regime (beaching at the production member, areas at the regime's "
         "025/026 weighting): pooled line, per-release-year min–max band.",
     ),
     dict(
-        notebook="029", stem="WhereStranded_{regime}_r{radius}m_{season}_{member}",
-        name="where_stranded_{season}",
+        notebook="029", stem="WhereBeached_{regime}_r{radius}m_{season}_{member}",
+        name="where_beached_{season}",
         sources=[("beaching", primary_regime, member)],
-        note=f"Stranded within {max_age_days} d, % of the released drifters per hex (log, 4 "
-        "decades): the stranding coastline of this season.",
+        note=f"Beached within {max_age_days} d, % of the released drifters per hex (log, 4 "
+        "decades): the beaching coastline of this season.",
     ),
     dict(
         notebook="029", stem="BeachedFractionCurve_{regime}_r{radius}m_{pooled}_{member}",
         name="beached_fraction_curve_{pooled}",
         sources=[("beaching", primary_regime, member)],
-        note=f"Cumulative stranded % of the released drifters against age over the {max_age_days} d "
+        note=f"Cumulative beached % of the released drifters against age over the {max_age_days} d "
         "window, with the interannual min–max band; the curve behind table A.",
     ),
     dict(
         notebook="031", stem="BeachingSweepStats_{regime}_r{radius}m_{pooled}",
         name="beaching_sweep_stats_{pooled}",
         sources=[("beaching", primary_regime, None)],
-        note=f"Stranded % by {max_age_days} d, Gini, stranding-hex count, median stranding age and "
+        note=f"Beached % by {max_age_days} d, Gini, beaching-hex count, median beaching age and "
         "median displacement across every member with interannual bars; the visual form of table B.",
     ),
     dict(
@@ -1215,7 +1215,7 @@ sections += [
     "",
     f"`Σ weight[beach_hex ≥ 0] / Σ weight` from "
     f"`HexAggregates/HexAgg_beaching_r{hex_radius}m_<regime>_<year>_mMM_{member}.parquet`; "
-    f"`beach_hex = -1` is the never-beached residual. Stranded within the {max_age_days} d "
+    f"`beach_hex = -1` is the never-beached residual. Beached within the {max_age_days} d "
     "window, percent of the released water-seeded drifters.",
     "",
 ]
@@ -1282,7 +1282,7 @@ sections += [
     f"`Exports/028/connectivity_<regime>_<season>_{{unweighted, {member}}}_T{top_horizon_days}d_"
     "share.csv`; origins ranked by the matching `_n_obs.csv`. Target shares in percent; "
     "survival-weighted shares are fractions of the origin's unweighted particle-time "
-    "(the stranded remainder is excluded, so they do not sum to 100).",
+    "(the beached remainder is excluded, so they do not sum to 100).",
     "",
 ]
 for regime, table in table_c_top_md.items():
@@ -1336,7 +1336,7 @@ sections += [
     "## Table G — afloat by origin subbasin",
     "",
     f"From `Exports/029/afloat_by_origin_<regime>_<season>_{member}.csv`: percent of each HELCOM "
-    "origin subbasin's released water-seeded drifters not stranded at ages < each horizon "
+    "origin subbasin's released water-seeded drifters not beached at ages < each horizon "
     "(origin = the key's `helcom_subbasin` of the release hex). \"Afloat\" includes drifters "
     "that left the BSH domain, and no lifetime or sinking is applied. Pooled over the release "
     "years (summed weights), per-release-year min–max in brackets; `outside named subbasins` = "

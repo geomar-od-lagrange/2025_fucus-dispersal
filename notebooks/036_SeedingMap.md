@@ -322,12 +322,12 @@ plt.show()
 
 The right-hand panel above on its own: one map at the
 full page width, its colorbar under it at the same width (029's
-where-stranded layout), the same fixed 0–100 % default-colormap scale.
+where-beached layout), the same fixed 0–100 % default-colormap scale.
 
 ```python
 fig, ax = plt.subplots(layout="constrained")
 fig.set_size_inches(FIGURE_WIDTH_IN, FIGURE_WIDTH_IN / domain_aspect + SINGLE_DECOR_IN)
-# Colorbar under the map at its full width, as 029's where-stranded map; the
+# Colorbar under the map at its full width, as 029's where-beached map; the
 # map is bottom-anchored so constrained_layout's room for the bar holds
 # (centred, the map drifts down and clips the colorbar label).
 cax = ax.inset_axes([0.0, -0.045, 1.0, 0.022])

@@ -13,9 +13,9 @@ set -euo pipefail
 # partitions of `bottom` and `bottom_ub49` and the 024a key. Compares the two on the releases both hold,
 # pooled over the release years of one season: area holding 90 % of
 # particle-time per horizon (CSV + length-ratio figure), the map pair at 90 d,
-# and the stranded % per horizon at the 024e `member` (CSV). Run after 024 and
+# and the beached % per horizon at the 024e `member` (CSV). Run after 024 and
 # 024e (at `member`) for both regimes and every release year; without the
-# 024e partitions the stranded table is reported missing and skipped. Submit
+# 024e partitions the beached table is reported missing and skipped. Submit
 # once per (season, hex_radius, weighting), e.g.:
 #   sbatch scripts/034_BottomFriction_job.sh ALL 6000 step_wc0p1_ts3_tcinf_tf1_tw0_b750 unweighted
 #   sbatch scripts/034_BottomFriction_job.sh ALL 6000 step_wc0p1_ts3_tcinf_tf1_tw0_b750 step_wc0p1_ts3_tcinf_tf1_tw0_b750

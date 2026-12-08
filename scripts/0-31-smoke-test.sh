@@ -330,7 +330,7 @@ pixi run papermill notebooks/028_SubbasinConnectivityMatrix.ipynb \
 
 # 029/030 pool the monthly partitions of one member for one season, at the
 # reducers' age_bin_days of 1 d. Only age bin 0 exists in a 4 h run, so both
-# take the "1 d" horizon: 029 cumulatively (strandings in bins before 1 d) and
+# take the "1 d" horizon: 029 cumulatively (beaching events in bins before 1 d) and
 # 030 as the snapshot bin ending at 1 d (ages in [0, 1) d). 029's
 # substrate-inert contrast member was not built here, so it is switched off
 # with contrast_member "" (-r, as for 028's member). 031 sweeps a one-member

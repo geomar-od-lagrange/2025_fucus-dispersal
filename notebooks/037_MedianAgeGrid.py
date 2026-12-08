@@ -15,15 +15,15 @@
 # ---
 
 # %% [markdown]
-# # Median particle age: with and without stranding, per regime
+# # Median particle age: with and without beaching, per regime
 #
 # A grid of median-age maps of the regimes of `regimes_csv` (at most two).
-# **With stranding** means each sample weighted by its un-beached fraction
-# `exp(−A)` (the 024f rate-model member `member`); **without stranding** the
+# **With beaching** means each sample weighted by its un-beached fraction
+# `exp(−A)` (the 024f rate-model member `member`); **without beaching** the
 # unweighted 024 counts. `weightings` picks the layout:
 #
-# - `"both"` — one row per regime, columns with | without stranding;
-# - `"weighted"` — with stranding only, one row, one panel per regime.
+# - `"both"` — one row per regime, columns with | without beaching;
+# - `"weighted"` — with beaching only, one row, one panel per regime.
 #
 # Either way at most two maps across the 180 mm page, so each map is half
 # width and a figure fits on one page.
@@ -71,11 +71,11 @@ output_root = "../output"
 # Regimes drawn, top to bottom ("both") or left to right ("weighted"); at
 # most two (one page).
 regimes_csv = "surface_stokes,bottom"
-# "both": columns with | without stranding, one row per regime. "weighted":
-# with stranding only, one row, one panel per regime.
+# "both": columns with | without beaching, one row per regime. "weighted":
+# with beaching only, one row, one panel per regime.
 weightings = "both"
-# 024f rate-model member of the "with stranding" maps: the 026 weighting
-# tag of their exports. The "without stranding" maps read `unweighted`.
+# 024f rate-model member of the "with beaching" maps: the 026 weighting
+# tag of their exports. The "without beaching" maps read `unweighted`.
 member = "step_wc0p1_ts3_tcinf_tf1_tw0_b750"
 # Release season: DJF, MAM, JJA, SON or ALL.
 season = "ALL"
@@ -113,8 +113,8 @@ REGIME_LABELS = {
 }
 # Weighting label -> 026 weighting tag, in panel order.
 WEIGHTINGS = {
-    "both": {"with stranding": member, "without stranding": "unweighted"},
-    "weighted": {"with stranding": member},
+    "both": {"with beaching": member, "without beaching": "unweighted"},
+    "weighted": {"with beaching": member},
 }
 if weightings not in WEIGHTINGS:
     raise ValueError(f"weightings {weightings!r} not one of {tuple(WEIGHTINGS)}")
@@ -333,7 +333,7 @@ print(summary.round(2).to_string())
 # %% [markdown]
 # # Figure
 #
-# `"both"`: columns "with stranding" | "without stranding", one row per
+# `"both"`: columns "with beaching" | "without beaching", one row per
 # regime, the regime written as the row's y label. `"weighted"`: one row,
 # one panel per regime, titled regime and weighting. One colorbar under the
 # grid, every class edge ticked (the classes are unequal).

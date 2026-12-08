@@ -17,24 +17,24 @@
 # %% [markdown]
 # # Build beaching store partition (weighted)
 #
-# Reduce the **beaching-forcing sidecar** built by `024d` into the stranding
+# Reduce the **beaching-forcing sidecar** built by `024d` into the beaching
 # store for one rate-model member (see
 # [beaching_sidecar.md](../plans/done/beaching_sidecar.md)). Each real drifter
 # carries unit surviving (free-drifting) weight; at every near-shore step a
-# fraction of that weight *strands* at the current coastal hex and leaves the
+# fraction of that weight *beaches* at the current coastal hex and leaves the
 # drifting pool. This is the **fractional / weighted** scheme — the
-# deterministic expectation of a per-step first-stranding process, with no
+# deterministic expectation of a per-step first-beaching process, with no
 # Monte-Carlo noise. Writes a flat
 # `(release_hex, release_doy, beach_hex, beach_age_bin, shore_type, disp_bin)
 # → weight` table — additive across `release_doy`/year like the other `024x`
 # stores.
 #
 # **Why weighted, not stochastic.** Releases carry only ~100 particles per
-# seeding cell, so a per-particle random-strand rule gives noisy coverage at
+# seeding cell, so a per-particle random-beach rule gives noisy coverage at
 # the high-age tail exactly where the free-drifting/beached split matters.
 # The weighted deposit `dep[t,h] = S(t,h)·(1−e^{−Δt/τ})` equals the
-# probability that a first-stranding process strands at step `h`
-# (`S` = survival), so summed over the ensemble it reproduces the stranding
+# probability that a first-beaching process beaches at step `h`
+# (`S` = survival), so summed over the ensemble it reproduces the beaching
 # field as a smooth expectation.
 #
 # **No lifetime is applied.** `max_age_days` is a reduction window over the
@@ -104,7 +104,7 @@ def parse_zarr_stem(path):
 output_root = "../output"
 
 # One (regime, release_year) per run: surface_stokes, bottom or bottom_ub49.
-# Every regime strands under the same criterion — the surface onshore Stokes
+# Every regime beaches under the same criterion — the surface onshore Stokes
 # at the drifter position, inside the near-shore band (docs/beaching.md).
 regime = "surface_stokes"
 release_year = 2019
@@ -119,7 +119,7 @@ hex_radius = 6000
 # and band; THE sweep axis.
 w_c = 0.1
 # e-folding time (h) while the onshore forcing is above w_c. Below ~6 h
-# everything in band during a Baltic strong-wave episode strands and the
+# everything in band during a Baltic strong-wave episode beaches and the
 # value stops mattering.
 tau_strong_hours = 3.0
 # Background in-band timescale (d), independent of forcing; 0 turns it off.
@@ -210,7 +210,7 @@ print(f"git_sha={git_sha}, slurm_job_id={slurm_job_id or '-'}")
 # %% [markdown]
 # # Sidecar → beaching deposition
 #
-# Per real drifter, deposit the fractional weight that strands at each
+# Per real drifter, deposit the fractional weight that beaches at each
 # near-shore step (`dep = S_before − S_after`, a telescoping survival
 # difference), binned by the coastal hex, elapsed-age bin, shore type and
 # displacement bin of that step. The surviving weight remaining at the
@@ -221,7 +221,7 @@ print(f"git_sha={git_sha}, slurm_job_id={slurm_job_id or '-'}")
 # the full release pool.
 #
 # `disp_bin = floor(disp_km / disp_bin_km)` is a **diagnostic axis, never a
-# mask**: strong-wave stranding of freshly released material at home is a
+# mask**: strong-wave beaching of freshly released material at home is a
 # real outcome. The sidecar saturates `disp` at 255 km, so the top bin
 # (`255 // disp_bin_km`) pools everything from `disp_bin_km · (255 //
 # disp_bin_km)` km outwards.
@@ -258,7 +258,7 @@ def beaching_exponent(w_on, dist, ff):
 
 # %%
 # Exposure statistics, one entry per sidecar; the deposited weight per hour is
-# accumulated across sidecars so the stranding-age median is hour-resolved.
+# accumulated across sidecars so the beaching-age median is hour-resolved.
 EXPOSURE = []
 DEP_BY_HOUR = np.zeros(max_age_days * 24, dtype=np.float64)
 QS = [10, 25, 50, 75, 90, 95, 99, 99.9, 100]
@@ -294,7 +294,7 @@ def deposit_one_sidecar(path, release_doy):
     residual = np.exp(-A[:, -1])
 
     # Exposure statistics: whether a member is physically sensible is read off
-    # the realised forcing and the stranding-age distribution, not off the
+    # the realised forcing and the beaching-age distribution, not off the
     # beached total.
     active = in_band & (r > 0)
     row = {
@@ -407,7 +407,7 @@ print(f"computed {len(beaching):,} rows in {time.time() - t0:.1f}s")
 # The plan's decision criteria for a member: how much of the near-shore
 # residence is "strong-wave" residence, how many particles ever see a
 # strong-wave hour in band, the forcing distribution the threshold is
-# cutting, and where the stranding-age mass sits.
+# cutting, and where the beaching-age mass sits.
 
 # %%
 ex = pd.DataFrame(EXPOSURE)
@@ -424,7 +424,7 @@ print(f"  {'in-band strong-wave hours (r > 0)':42s} {100 * strong_share:8.2f} %"
 print(f"  {'particles ever in band, strong wave':42s} {100 * ever_share:8.2f} %")
 print(f"  {'beached fraction':42s} {100 * beached_frac:8.2f} %")
 age_txt = f"{median_age_h / 24:8.2f} d" if median_age_h >= 0 else f"{'n/a':>8s}"
-print(f"  {'median stranding age':42s} {age_txt}")
+print(f"  {'median beaching age':42s} {age_txt}")
 print(f"  w_onshore over in-band hours (mean of per-sidecar quantiles, m/s):")
 for q in QS:
     col = f"w_on_p{q:g}"

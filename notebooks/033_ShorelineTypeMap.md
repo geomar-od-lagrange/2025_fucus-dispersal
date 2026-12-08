@@ -14,7 +14,7 @@ jupyter:
     name: python3
 ---
 
-# Shoreline type map, and whether stranding follows substrate
+# Shoreline type map, and whether beaching follows substrate
 
 Lightweight parquet-only consumer: the shoreline-class table from the data
 twin (`shoreclass_bsh_coastline/bsh_coastline_k2_flatfraction.parquet`), the
@@ -41,10 +41,10 @@ aggregated the way the reader looks at it, per hex.
    (the key to 028's connectivity axes), an on-map code → name key, and the
    *Fucus* release sites, so it stands alone when extracted. Every other map
    of the pipeline carries the borders only.
-2. **Stranded weight against shore type** — per hex the stranded weight from
+2. **Beached weight against shore type** — per hex the beached weight from
    the beaching store, its coastline-length-normalised value, and the
    Spearman rank correlation against the hex flat fraction, globally and per
-   HELCOM subbasin, with the flat/wall split of stranded weight.
+   HELCOM subbasin, with the flat/wall split of beached weight.
 
 Two rate-model members are shown side by side, and which is which is the
 whole point of the comparison:
@@ -52,15 +52,15 @@ whole point of the comparison:
 - **`member`** (default `step_wc0p1_ts3_tcinf_tf1_tw0_b750`) — the production
   setting. `trap_flat = 1`, `trap_wall = 0`, so the realised strong-wave
   factor is `trap = ff/100`: **substrate genuinely drives the trapping
-  term**, and a fully walled hex (`ff = 0`) strands nothing at all.
+  term**, and nothing beaches on a fully walled hex (`ff = 0`) at all.
 - **`contrast_member`** (default `step_wc0p1_ts3_tcinf_b750`) — the degenerate
   case, `trap_flat = trap_wall = 1`, where **substrate does not enter the
   rate at all**. Any relationship its panels show is pure geography: where
   the coastline happens to be flat against where the drift and the waves put
   the material.
 
-Reading the two together separates "stranding sits on flat coast because the
-model puts it there" from "stranding sits on flat coast because that is where
+Reading the two together separates "beaching sits on flat coast because the
+model puts it there" from "beaching sits on flat coast because that is where
 the drift goes". Every figure and every printed block names which member it
 is and whether substrate is in its rate.
 
@@ -111,7 +111,7 @@ release_years = "2016-2024"
 
 # Production rate-model member: the opaque tag the reducer put in the store
 # filename. Substrate drives the trapping term here (trap_flat = 1,
-# trap_wall = 0, so trap = ff/100 and pure-wall coast strands nothing).
+# trap_wall = 0, so trap = ff/100 and nothing beaches on pure-wall coast).
 member = "step_wc0p1_ts3_tcinf_tf1_tw0_b750"
 # The contrast: a member whose trap term is degenerate (trap_flat = trap_wall
 # = 1), so substrate does not enter the rate at all. "" skips the second pass.
@@ -119,7 +119,7 @@ contrast_member = "step_wc0p1_ts3_tcinf_b750"
 
 # Hexes holding less coastline than this are dropped from the correlations and
 # the scatter: a length-weighted mean over a sliver of coast is noise, and its
-# per-km stranded weight divides by almost nothing.
+# per-km beached weight divides by almost nothing.
 min_coast_len_m = 1000.0
 # Hexes whose coastline is less than this fraction (by length) inside the
 # Baltic are dropped from the fits: the key tiles the whole BSH domain, and
@@ -285,7 +285,7 @@ two dead-straight east–west runs across open water, through the North Sea at
 because a line of hexes reporting a shore type in open water is a map
 artefact, not a shore. `024d` keeps them, and rightly: a particle reaching
 the nest edge does meet a wall of land-flagged cells there — and the seam
-carries essentially none of the stranded weight anyway, so the beaching
+carries essentially none of the beached weight anyway, so the beaching
 products do not change ([docs/visualisations.md](../docs/visualisations.md)).
 
 `NaN` flat fraction counts as 0.5, as everywhere else in the pipeline
@@ -392,7 +392,7 @@ Each partition carries its build parameters as `df.attrs`, taken per file
 before anything is pooled (pandas drops attrs that differ between the frames
 it concatenates). Within a member every partition must agree on the window
 and the rate-model point; the two members differ in their rate model by
-design but must share the window, or the comparison mixes stranding
+design but must share the window, or the comparison mixes beaching
 horizons.
 
 ```python
@@ -425,7 +425,7 @@ def pooled_attrs(attrs, store):
 
 
 def load_beaching(tag):
-    """Stranded weight per (beach_hex, shore_type), pooled over the season."""
+    """Beached weight per (beach_hex, shore_type), pooled over the season."""
     pat = re.compile(
         rf"HexAgg_beaching_r{hex_radius}m_{regime}_(\d{{4}})(?:_m(\d{{2}}))?"
         rf"_{re.escape(tag)}\.parquet$"
@@ -474,12 +474,12 @@ assert len(set(member_windows.values())) == 1, (
     f"members disagree on max_age_days: {member_windows}"
 )
 max_age_days = member_windows[member]
-print(f"stranded weight within the {max_age_days} d reduction window")
+print(f"beached weight within the {max_age_days} d reduction window")
 ```
 
 # Rendering helpers
 
-029's where-stranded rendering — hex polygons, the HELCOM subbasin borders
+029's where-beached rendering — hex polygons, the HELCOM subbasin borders
 and the model coastline on a plain EPSG:4326 axis, the map at the full page
 width with its colorbar as an inset axes in the map's empty lower right
 (`CBAR_INSET`). `fit_height` sizes the figure from what is drawn rather
@@ -737,7 +737,7 @@ plt.show()
 
 # Coastline length per hex
 
-The denominator of the normalised stranded weight below, and the map that
+The denominator of the normalised beached weight below, and the map that
 says how much of the flat-fraction map is carried by a sliver of coast.
 
 ```python
@@ -757,9 +757,9 @@ print(f"wrote {fig_path}")
 plt.show()
 ```
 
-# Stranded weight against shore type
+# Beached weight against shore type
 
-Per coastal hex: the stranded weight the member deposits there, and the same
+Per coastal hex: the beached weight the member deposits there, and the same
 divided by the hex's coastline length. The length-normalised value is the
 fair comparison — a hex with 40 km of coast catches more than one with 4 km
 whatever it is made of — so it carries the headline Spearman; the raw weight
@@ -771,24 +771,24 @@ and at least `min_coast_len_m` long. The Baltic cut uses `in_baltic` rather
 than the key's `helcom_subbasin >= 0`: the HELCOM polygons leave 859 genuine
 Baltic coastal hexes unassigned (a coastal hex centred on land or inside an
 archipelago falls outside every polygon), and dropping those would throw away
-about half the stranded weight. The per-subbasin panel below necessarily
+about half the beached weight. The per-subbasin panel below necessarily
 keeps only the named subbasins; how much of the fit set that leaves out is
 printed.
 
-Panels: the scatter with its Spearman; the binned split of stranded weight
-and coastline length over flat-fraction bins — **if stranding merely followed
+Panels: the scatter with its Spearman; the binned split of beached weight
+and coastline length over flat-fraction bins — **if beaching merely followed
 the coastline's own composition the two series would coincide**, so the gap
 between them is the answer; and the per-subbasin Spearman, full figure width
 because 17 HELCOM names need the room (028's reasoning), so a regional signal
 is not averaged away.
 
 ```python
-def shore_stranding(df):
-    """Per coastal hex: stranded weight, and weight per km of coastline."""
-    w = df.groupby("beach_hex")["weight"].sum().rename("stranded_weight")
+def shore_beaching(df):
+    """Per coastal hex: beached weight, and weight per km of coastline."""
+    w = df.groupby("beach_hex")["weight"].sum().rename("beached_weight")
     t = shore.merge(w, left_on="hex_id", right_index=True, how="left")
-    t["stranded_weight"] = t["stranded_weight"].fillna(0.0)
-    t["stranded_per_km"] = t["stranded_weight"] / (t["coast_len_m"] / 1e3)
+    t["beached_weight"] = t["beached_weight"].fillna(0.0)
+    t["beached_per_km"] = t["beached_weight"] / (t["coast_len_m"] / 1e3)
     return t
 
 
@@ -799,38 +799,38 @@ def rho(x, y):
     return float(spearmanr(x, y).statistic)
 
 
-strand = {tag: shore_stranding(beaching[tag]) for tag in members}
+beach = {tag: shore_beaching(beaching[tag]) for tag in members}
 bin_labels = [
     f"{lo:.1f}–{hi:.1f}" for lo, hi in zip(flat_bin_edges[:-1], flat_bin_edges[1:])
 ]
 summary = {}
 
 for tag in members:
-    t = strand[tag]
+    t = beach[tag]
     in_fit = (t["coast_len_m"] >= min_coast_len_m) & (
         t["baltic_fraction"] >= min_baltic_fraction
     )
     fit = t[in_fit]
     dropped_weight_share = float(
-        t.loc[~in_fit, "stranded_weight"].sum() / max(t["stranded_weight"].sum(), 1e-9)
+        t.loc[~in_fit, "beached_weight"].sum() / max(t["beached_weight"].sum(), 1e-9)
     )
     unnamed_weight_share = float(
-        fit.loc[fit["helcom_subbasin"] < 0, "stranded_weight"].sum()
-        / max(fit["stranded_weight"].sum(), 1e-9)
+        fit.loc[fit["helcom_subbasin"] < 0, "beached_weight"].sum()
+        / max(fit["beached_weight"].sum(), 1e-9)
     )
-    rho_per_km = rho(fit["flat_fraction"], fit["stranded_per_km"])
-    rho_raw = rho(fit["flat_fraction"], fit["stranded_weight"])
+    rho_per_km = rho(fit["flat_fraction"], fit["beached_per_km"])
+    rho_raw = rho(fit["flat_fraction"], fit["beached_weight"])
 
     summed = (
         fit.assign(
             flat_bin=pd.cut(fit["flat_fraction"], flat_bin_edges, include_lowest=True)
         )
-        .groupby("flat_bin", observed=False)[["stranded_weight", "coast_len_m"]]
+        .groupby("flat_bin", observed=False)[["beached_weight", "coast_len_m"]]
         .sum()
     )
     binned = pd.DataFrame(
         {
-            "stranded weight": summed["stranded_weight"] / summed["stranded_weight"].sum(),
+            "beached weight": summed["beached_weight"] / summed["beached_weight"].sum(),
             "coastline length": summed["coast_len_m"] / summed["coast_len_m"].sum(),
         }
     )
@@ -840,9 +840,9 @@ for tag in members:
         .apply(
             lambda g: pd.Series(
                 {
-                    "rho": rho(g["flat_fraction"], g["stranded_per_km"]),
+                    "rho": rho(g["flat_fraction"], g["beached_per_km"]),
                     "n_hex": len(g),
-                    "stranded_weight": g["stranded_weight"].sum(),
+                    "beached_weight": g["beached_weight"].sum(),
                     "flat_fraction": np.average(
                         g["flat_fraction"], weights=g["coast_len_m"]
                     ),
@@ -853,7 +853,7 @@ for tag in members:
         .dropna(subset=["rho"])
     )
     per_sub = per_sub[per_sub["n_hex"] >= min_hexes_per_subbasin].sort_values("rho")
-    n_zero = int((fit["stranded_weight"] == 0).sum())
+    n_zero = int((fit["beached_weight"] == 0).sum())
     summary[tag] = {
         "rho_per_km": rho_per_km, "rho_raw": rho_raw, "binned": binned,
         "per_sub": per_sub, "fit": fit, "n_zero": n_zero,
@@ -870,10 +870,10 @@ for tag in members:
     fig.set_size_inches(FIGURE_WIDTH_IN, 0.85 * FIGURE_WIDTH_IN)
 
     ax = axd["scatter"]
-    ax.scatter(fit["flat_fraction"], fit["stranded_per_km"], s=2, alpha=0.3)
+    ax.scatter(fit["flat_fraction"], fit["beached_per_km"], s=2, alpha=0.3)
     ax.set_yscale("log")
     ax.set_xlabel("hex flat fraction")
-    ax.set_ylabel("stranded weight per km of coast")
+    ax.set_ylabel("beached weight per km of coast")
     # Short titles throughout: at 180 mm / 3 panels the default font cannot
     # shrink, so a long string overruns its panel (028 hit the same).
     ax.set_title(f"ρ = {rho_per_km:+.3f}, n = {len(fit):,}")
@@ -882,7 +882,7 @@ for tag in members:
     binned.plot.bar(ax=ax)
     ax.set_xlabel("hex flat fraction")
     ax.set_ylabel("share of total")
-    ax.set_title("stranding vs. coastline")
+    ax.set_title("beaching vs. coastline")
     ax.set_xticklabels(bin_labels, rotation=45, ha="right")
 
     ax = axd["subbasin"]
@@ -898,7 +898,7 @@ for tag in members:
     )
     fig_path = (
         figure_dir
-        / f"ShoreTypeVsStranding_{regime}_r{hex_radius}m_{season}_{tag}.png"
+        / f"ShoreTypeVsBeaching_{regime}_r{hex_radius}m_{season}_{tag}.png"
     )
     # Print-ready: fixed page width at 300 dpi (docs/visualisations.md).
     fig.savefig(fig_path, dpi=FIGURE_DPI)
@@ -906,20 +906,20 @@ for tag in members:
     plt.show()
 ```
 
-# Flat/wall split of stranded weight
+# Flat/wall split of beached weight
 
-The store's own `shore_type` column — `flat` where the stranding site's `ff ≥
-50` at the stranding hour, else `wall` — summed per subbasin of the stranding
+The store's own `shore_type` column — `flat` where the beaching site's `ff ≥
+50` at the beaching hour, else `wall` — summed per subbasin of the beaching
 hex, for the Swedish-coast subbasins specifically and for the whole domain.
 The label is a threshold while the trap factor is linear in `ff`, so under
-the production member wall-labelled sites still strand (at `ff/100` of the
+the production member wall-labelled sites still beach (at `ff/100` of the
 flat rate) and only `ff = 0` is fully non-trapping; under the contrast member
 the label moves no weight at all and the split is the coastline's own
 composition as the drift samples it.
 
 ```python
 def flat_wall_split(df):
-    """Stranded weight by (subbasin of the stranding hex, shore_type)."""
+    """Beached weight by (subbasin of the beaching hex, shore_type)."""
     per_hex = df.merge(
         key[["hex_id", "helcom_subbasin"]], left_on="beach_hex", right_on="hex_id"
     )
@@ -941,12 +941,12 @@ splits = {tag: flat_wall_split(beaching[tag]) for tag in members}
 
 The per-hex shore-type table with the 024a geometry, EPSG:4326 — the map
 above in a form collaborators can open in R or QGIS, with the production
-member's stranded weight joined on.
+member's beached weight joined on.
 
 ```python
 export = (
-    strand[member][
-        ["hex_id", "flat_fraction", "coast_len_m", "stranded_weight", "geometry"]
+    beach[member][
+        ["hex_id", "flat_fraction", "coast_len_m", "beached_weight", "geometry"]
     ]
     .pipe(gpd.GeoDataFrame, geometry="geometry", crs="EPSG:4326")
 )
@@ -971,30 +971,30 @@ print(f"  length-weighted mean flat fraction over the domain: "
 
 for tag in members:
     s = summary[tag]
-    t = strand[tag]
-    tot = float(t["stranded_weight"].sum())
+    t = beach[tag]
+    tot = float(t["beached_weight"].sum())
     print(f"\nmember {tag}  ({member_note[tag]})")
-    print(f"  stranded weight on coastal hexes: {tot:,.0f} "
-          f"over {int((t['stranded_weight'] > 0).sum()):,} hexes")
-    print(f"  Spearman(flat_fraction, stranded weight per km coast): "
+    print(f"  beached weight on coastal hexes: {tot:,.0f} "
+          f"over {int((t['beached_weight'] > 0).sum()):,} hexes")
+    print(f"  Spearman(flat_fraction, beached weight per km coast): "
           f"{s['rho_per_km']:+.3f}")
-    print(f"  Spearman(flat_fraction, stranded weight):              "
+    print(f"  Spearman(flat_fraction, beached weight):              "
           f"{s['rho_raw']:+.3f}")
     print(f"  fit set: {len(s['fit']):,} Baltic coastal hexes "
-          f"({s['n_zero']:,} of them strand nothing, so they are off the log "
+          f"({s['n_zero']:,} of them receive nothing, so they are off the log "
           f"axis of the scatter but in every statistic)")
-    print(f"  stranded weight outside the fit set (coastline < "
+    print(f"  beached weight outside the fit set (coastline < "
           f"{100 * min_baltic_fraction:.0f} % Baltic, or < "
           f"{min_coast_len_m:,.0f} m long): "
           f"{100 * s['dropped_weight_share']:.1f} %")
     print(f"  of the fit set, weight on hexes HELCOM leaves unnamed "
           f"(absent from the per-subbasin panel): "
           f"{100 * s['unnamed_weight_share']:.1f} %")
-    print("  share of stranded weight / of coastline length, per flat-fraction bin:")
+    print("  share of beached weight / of coastline length, per flat-fraction bin:")
     for lbl, (_, row) in zip(bin_labels, s["binned"].iterrows()):
-        print(f"    {lbl}: {100 * row['stranded weight']:5.1f} % weight   "
+        print(f"    {lbl}: {100 * row['beached weight']:5.1f} % weight   "
               f"{100 * row['coastline length']:5.1f} % coast")
-    print("  per-subbasin Spearman (flat fraction vs. stranded weight per km):")
+    print("  per-subbasin Spearman (flat fraction vs. beached weight per km):")
     for name, row in s["per_sub"].iterrows():
         mark = " *" if name in swedish_subbasins else ""
         print(f"    {name:<26} rho={row['rho']:+.3f}  n={int(row['n_hex']):4d}  "
@@ -1003,7 +1003,7 @@ for tag in members:
     split = splits[tag]
     dom_flat = float(split["flat"].sum())
     dom_wall = float(split["wall"].sum())
-    print(f"  flat/wall split of stranded weight, whole domain: "
+    print(f"  flat/wall split of beached weight, whole domain: "
           f"flat {100 * dom_flat / (dom_flat + dom_wall):.1f} % / "
           f"wall {100 * dom_wall / (dom_flat + dom_wall):.1f} %")
     swe = split.reindex(swedish_subbasins).dropna(how="all")
@@ -1017,8 +1017,8 @@ for tag in members:
     print(f"    {'pooled':<26} flat {100 * swe_flat / (swe_flat + swe_wall):5.1f} % / "
           f"wall {100 * swe_wall / (swe_flat + swe_wall):5.1f} %")
     swe_hexes = t[t["subbasin"].isin(swedish_subbasins)]
-    lo = swe_hexes[swe_hexes["flat_fraction"] < 0.5]["stranded_weight"].sum()
-    hi = swe_hexes["stranded_weight"].sum()
-    print(f"    stranded weight on wall-like hexes (hex flat fraction < 0.5): "
+    lo = swe_hexes[swe_hexes["flat_fraction"] < 0.5]["beached_weight"].sum()
+    hi = swe_hexes["beached_weight"].sum()
+    print(f"    beached weight on wall-like hexes (hex flat fraction < 0.5): "
           f"{100 * lo / max(hi, 1e-9):.1f} % of the Swedish-coast total")
 ```

@@ -32,26 +32,26 @@
 #   029, 030  production member                           2 x 3 x 5     30
 #   031  every 024e member of the regime on disk          1 x 3 x 5     15
 #   034  bottom vs bottom_ub49, unweighted and weighted       2 x 5     10
-#   035  surface_stokes, bottom, bottom_ub49 in one figure
+#   035  surface_stokes and bottom_ub49 in one figure
 #        (026's, 029's CSVs) + the season figure          1 x 5 + 1  6
 #                                                                     ----
 #                                                                      166
 #
 # Every stage honours $REGIMES: a regime-specific stage runs only for the
-# regimes listed, 035 when any regime is (it draws all three), 034
+# regimes listed, 035 when surface_stokes or bottom_ub49 is (it draws both), 034
 # when bottom_ub49 is, or bottom is and bottom_ub49 counts exist (it draws
 # both). With the default regimes (REGIMES unset) a regime's unit is listed
 # only where the store it reads is on disk, so a run before a regime's build
 # reports no FAIL for it; an explicit REGIMES (the chain sets one) is taken as
 # given, and a missing store then fails its unit.
 #
-# 035 draws the 026 area exports and the 029 stranding curves of every
+# 035 draws the 026 area exports and the 029 beaching curves of every
 # regime, so the 035 units run as a second wave after every other unit has
 # finished; the first wave is one flat pool with no ordering between its
 # units.
 #
 # `surface` (no Stokes) is not produced further (plans/analysis_wrapup.md §0).
-# Every other regime has 024d sidecars and strands under the same criterion
+# Every other regime has 024d sidecars and beaches under the same criterion
 # (docs/beaching.md), so the heatmap family is survival-weighted (024f) for
 # every regime, over the same max_age_days window.
 #
@@ -81,7 +81,8 @@
 # 033, 036, 037, 038 and 040 are not in the matrix (037 / 040 / 038 read
 # 026 / 028 exports, which the one-wave pool cannot order); a $WORK_LIST line
 # runs them, e.g. "037 - ALL <member>", "040 - ALL <member>",
-# "038 bottom ALL <member>", "036 - - -".
+# "038 bottom ALL <member>" (that regime's with-beaching matrix only, the
+# 038 job's default weighting), "036 - - -".
 #
 # $STAGES/$REGIMES/$SEASONS restrict the matrix to a rectangle of it. $WORK_LIST
 # names a file of work-list lines instead, for the arbitrary subset a rerun
@@ -304,10 +305,9 @@ list_work() {
                     echo "034 bottom_ub49 ${season} ${production_member}"
                 done ;;
             035)
-                # Every regime in one figure, each at the production member's
-                # 026 tag and 029 stranding curve (fixed in the job script).
-                has_regime surface_stokes || has_regime bottom \
-                    || has_regime bottom_ub49 || continue
+                # surface_stokes and bottom_ub49 in one figure, each at the production member's
+                # 026 tag and 029 beaching curve (fixed in the job script).
+                has_regime surface_stokes || has_regime bottom_ub49 || continue
                 for season in ${seasons}; do
                     echo "035 all ${season} ${production_member}"
                 done

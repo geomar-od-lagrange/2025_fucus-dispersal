@@ -34,7 +34,7 @@
 # 024f member tag maps its survival-weighted `surv` (each sample weighted by
 # its un-beached fraction `exp(−A)`, docs/survival_occupancy.md). Either is
 # called `weight` below. Unweighted isolates friction's effect on transport;
-# weighted adds the stranding each regime sees.
+# weighted adds the beaching each regime sees.
 #
 # **Footprint metric** (the R1 area of plans/done/horizons_and_weighting.md D6):
 # for each cumulative elapsed-time horizon `T` (every `age_bin` whose window
@@ -46,8 +46,8 @@
 # `length_km = sqrt(area_km2)` is the side of a square of that area. Pooled
 # over the release years and per release year, for the interannual range.
 #
-# **Stranded share** (029's stranding curve at the same horizons): the
-# percentage of the released real drifters stranded at ages below `T`, from
+# **Beached share** (029's beaching curve at the same horizons): the
+# percentage of the released real drifters beached at ages below `T`, from
 # the 024e store at `member`, on the same release set.
 
 # %%
@@ -80,7 +80,7 @@ hex_radius = 6000
 # Trajectories/<regime>/.
 regime_ref = "bottom"
 regime_var = "bottom_ub49"
-# 024e rate-model member of the stranded-share table, the same for both
+# 024e rate-model member of the beached-share table, the same for both
 # regimes (docs/beaching.md).
 member = "step_wc0p1_ts3_tcinf_tf1_tw0_b750"
 # Weighting of the areas and maps: "unweighted" reads the 024 counts store
@@ -112,9 +112,9 @@ map_horizon_days = 90
 # (docs/visualisations.md). Its percentage, and every non-occupancy product,
 # keep it.
 dilution_min_water_fraction = 0.1
-# Floor and top of the occupancy colour scale, time-mean occupancy
-# probability (km⁻²), whole decades. The same in every occupancy figure
-# (026, 026a, 034): the authors' fixed scale, two classes per decade
+# Floor and top of the density colour scale, mean particle density
+# (km⁻²), whole decades. The same in every density figure
+# (026, 026a, 034, 040): the authors' fixed scale, two classes per decade
 # (docs/visualisations.md). Every hex with weight is drawn: values below the
 # floor take the under colour, values above the top the over colour; white is
 # "no particles", or a hex below `dilution_min_water_fraction` water.
@@ -164,8 +164,8 @@ REGIME_LABELS = {
     "bottom_ub49": "bottom, bed friction",
 }
 # The weighting in words, in the map pair's suptitle as on every other map
-# figure: an 024f rate-model member keeps the stranding loss.
-weighting_label = f"{'without' if weighting == 'unweighted' else 'with'} stranding"
+# figure: an 024f rate-model member keeps the beaching loss.
+weighting_label = f"{'without' if weighting == 'unweighted' else 'with'} beaching"
 assert max_age_days % age_bin_days == 0, (
     f"max_age_days {max_age_days} d is not a multiple of age_bin_days {age_bin_days} d"
 )
@@ -489,7 +489,7 @@ plt.show()
 # particle-time as a fraction of the regime's released particle-time over
 # the same ages (`N_released · T`) per km² of hex water area — the mean
 # particle density (km⁻²) of a released particle: the probability
-# that it is adrift (not stranded) in that km² at a random moment of its
+# that it is adrift (not beached) in that km² at a random moment of its
 # first `T` days. The two regimes
 # sit side by side (reference left) at the full page width, under one colour
 # norm and one colourbar under the pair, so the same colour is the same value
@@ -673,16 +673,16 @@ for column, (norm, cmap, extend, colorbar_kwargs) in VIEWS.items():
     plt.show()
 
 # %% [markdown]
-# # Stranded share
+# # Beached share
 #
 # One 024e partition per `(regime, year, month, member)`,
 # `HexAgg_beaching_r<radius>m_<regime>_<year>_mMM_<member>.parquet`, columns
 # per docs/beaching.md "Store schema". The release set is the counts one
 # above narrowed to the `(year, release_doy)` both regimes' 024e partitions
-# hold, so the stranded rows and the area rows describe the same releases
+# hold, so the beached rows and the area rows describe the same releases
 # (a release one 024e side lacks is dropped from both and reported). As 029,
 #
-# `stranded(T) = 100 · Σweight[beach_hex ≥ 0 & beach_age_bin < T / age_bin_days] / Σweight`,
+# `beached(T) = 100 · Σweight[beach_hex ≥ 0 & beach_age_bin < T / age_bin_days] / Σweight`,
 #
 # with Σweight the released real drifters (deposits + residual), pooled from
 # the summed weights and per release year. Each partition's build attrs are
@@ -743,13 +743,13 @@ for regime, by_year in beaching_parts.items():
     print(f"{regime}: 024e {member} partitions for {sorted(by_year)} "
           f"({sum(len(v) for v in by_year.values())} monthly)")
     if not by_year:
-        print(f"MISSING: 024e {regime} {member}, season {season} — the stranded-share "
+        print(f"MISSING: 024e {regime} {member}, season {season} — the beached-share "
               f"table is NOT computed; run 024d/024e for {regime}")
 beaching_ok = all(beaching_parts.values())
 
 # %%
-# Each partition is reduced at once to per-`(release_doy, stranding bin)`
-# weight sums, the stranding bin being `beach_age_bin` where `beach_hex ≥ 0`
+# Each partition is reduced at once to per-`(release_doy, beaching bin)`
+# weight sums, the beaching bin being `beach_age_bin` where `beach_hex ≥ 0`
 # and -1 for the never-beached residual: additive, and all the horizons need.
 if beaching_ok:
     beaching = {}
@@ -764,8 +764,8 @@ if beaching_ok:
                 beaching_attrs.append(df.attrs)
                 df = df[df["release_doy"].isin(common_doys[year])]
                 reduced.append(
-                    df.assign(stranded_bin=df["beach_age_bin"].where(df["beach_hex"] >= 0, -1))
-                    .groupby(["release_doy", "stranded_bin"], as_index=False)["weight"].sum()
+                    df.assign(beached_bin=df["beach_age_bin"].where(df["beach_hex"] >= 0, -1))
+                    .groupby(["release_doy", "beached_bin"], as_index=False)["weight"].sum()
                     .assign(release_year=year)
                 )
         beaching[regime] = pd.concat(reduced, ignore_index=True)
@@ -799,7 +799,7 @@ if beaching_ok:
         regime: b[[pair in beaching_releases for pair in zip(b["release_year"], b["release_doy"])]]
         for regime, b in beaching.items()
     }
-    print(f"stranded share on {len(beaching_releases)} common {season} releases; "
+    print(f"beached share on {len(beaching_releases)} common {season} releases; "
           f"window [0, {window['max_age_days']}) d, band {window['band_m']} m")
 
 # %%
@@ -807,11 +807,11 @@ if beaching_ok:
     rows = []
     for regime, b in beaching.items():
         for h in time_horizons_days:
-            is_stranded = (b["stranded_bin"] >= 0) & (b["stranded_bin"] < h // age_bin_days)
+            is_beached = (b["beached_bin"] >= 0) & (b["beached_bin"] < h // age_bin_days)
             per_year = (
                 b[["release_year", "weight"]]
-                .assign(stranded=b["weight"].where(is_stranded, 0.0))
-                .groupby("release_year")[["weight", "stranded"]].sum()
+                .assign(beached=b["weight"].where(is_beached, 0.0))
+                .groupby("release_year")[["weight", "beached"]].sum()
             )
             per_scope = pd.concat(
                 [per_year.rename(index=str), per_year.sum().to_frame("pooled").T]
@@ -820,30 +820,30 @@ if beaching_ok:
                 rows.append(
                     {"regime": regime, "scope": scope, "horizon_days": h,
                      "released_weight": r["weight"],
-                     "stranded_pct": 100 * r["stranded"] / r["weight"]}
+                     "beached_pct": 100 * r["beached"] / r["weight"]}
                 )
-    stranded = pd.DataFrame(rows)
-    ref = stranded.loc[
-        stranded["regime"] == regime_ref, ["scope", "horizon_days", "stranded_pct"]
+    beached = pd.DataFrame(rows)
+    ref = beached.loc[
+        beached["regime"] == regime_ref, ["scope", "horizon_days", "beached_pct"]
     ]
-    stranded = stranded.merge(ref, on=["scope", "horizon_days"], suffixes=("", "_ref"))
-    stranded["stranded_pct_minus_ref"] = stranded["stranded_pct"] - stranded.pop(
-        "stranded_pct_ref"
+    beached = beached.merge(ref, on=["scope", "horizon_days"], suffixes=("", "_ref"))
+    beached["beached_pct_minus_ref"] = beached["beached_pct"] - beached.pop(
+        "beached_pct_ref"
     )
 
-    stranded_csv_path = export_dir / f"034_stranded_{season}_r{hex_radius}m_{member}.csv"
-    stranded.to_csv(stranded_csv_path, index=False, float_format="%.6g")
-    print(f"wrote {stranded_csv_path}")
-    stranded_range = (
-        stranded[stranded["scope"] != "pooled"]
-        .groupby(["horizon_days", "regime"])["stranded_pct"].agg(["min", "max"])
+    beached_csv_path = export_dir / f"034_beached_{season}_r{hex_radius}m_{member}.csv"
+    beached.to_csv(beached_csv_path, index=False, float_format="%.6g")
+    print(f"wrote {beached_csv_path}")
+    beached_range = (
+        beached[beached["scope"] != "pooled"]
+        .groupby(["horizon_days", "regime"])["beached_pct"].agg(["min", "max"])
     )
-    print(f"stranded % of released, season {season}, member {member}; "
+    print(f"beached % of released, season {season}, member {member}; "
           "pooled with per-release-year min–max:")
     print(
-        stranded[stranded["scope"] == "pooled"]
-        .set_index(["horizon_days", "regime"])[["stranded_pct", "stranded_pct_minus_ref"]]
-        .join(stranded_range).round(1).to_string()
+        beached[beached["scope"] == "pooled"]
+        .set_index(["horizon_days", "regime"])[["beached_pct", "beached_pct_minus_ref"]]
+        .join(beached_range).round(1).to_string()
     )
 
 # %% [markdown]

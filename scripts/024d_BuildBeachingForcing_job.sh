@@ -53,7 +53,7 @@
 # 23834727, 1 of 292 steps running), so it is deliberately not repeated here.
 #
 # Usage: scripts/submit_024d.sh <regime> [sbatch args...]
-#   (regime: surface_stokes, bottom or bottom_ub49 -- every regime strands
+#   (regime: surface_stokes, bottom or bottom_ub49 -- every regime beaches
 #   under the same surface-Stokes criterion, docs/beaching.md)
 #   scripts/submit_024d.sh bottom --ntasks=146                     # throttle
 #   YEARS="2020 2021" scripts/submit_024d.sh bottom                # subset

@@ -53,7 +53,7 @@ round: [figure_review_r1.md](done/figure_review_r1.md).
   drawn, discrete high-contrast colormap (`turbo`, one colour per decade;
   documented override). Applies to Fig 3, 5, 9, 10–12.
 - **G5 — captions without session lingo** ("production beaching member" →
-  "survival-weighted with the stranding model", etc.).
+  "survival-weighted with the beaching model", etc.).
 
 **Per figure**
 
@@ -120,11 +120,11 @@ Bothnian Sea · QUA The Quark · BOB Bothnian Bay
   KAT, MEC, GDA, ALA nudged off hexes/coast; SOU, GRB, KIE (straits full of
   hexes) on a white alpha-0.8 backing — leader lines from adjacent land were
   tried and crossed more hexes. Fig 13–16: west→east codes, cells fill the
-  width (180 × 200 mm with stranded column, 180 × 210 mm without), half-decade
+  width (180 × 200 mm with beached column, 180 × 210 mm without), half-decade
   `BoundaryNorm` edges 1e-4, 3.16e-4, …, 0.316, 1 (eight classes, peak
   rounded up to its half-decade edge, four-decade floor, `extend="min"`) in
-  every run; the stranded column sits in the top one or two classes, so each
-  cell prints its share in % and the column is labelled `stranded (%)` on a
+  every run; the beached column sits in the top one or two classes, so each
+  cell prints its share in % and the column is labelled `beached (%)` on a
   top axis. Fig 19 replacement: `Figures/033/ShorelineType_r6000m.png`
   (180 × 231 mm, colourbar below, one-line title). Reruns: 028 ALL/DJF/MAM/
   JJA/SON × (surface_stokes production member, bottom unweighted), 029

@@ -45,7 +45,7 @@ Three views:
    year; mean / min / max per (origin, target, horizon).
 
 In a survival-weighted run views 2 and 3 carry one extra target column,
-**stranded**: the particle-time the `exp(−A)` weighting removed from the
+**beached**: the particle-time the `exp(−A)` weighting removed from the
 origin's row, rebuilt from the `024e` beaching store of the same member.
 With it each row adds up to the origin's *unweighted* particle-time, so the
 row shows where the released material sits *and* how much of it beached,
@@ -60,7 +60,7 @@ Connectivity here is **residence** (particle-timesteps in the target
 subbasin), not particle flux. Subbasin id `-1` = unnamed/outside and is
 excluded from every matrix (reported as a dropped fraction). Both axes run
 west → east and carry three-letter subbasin codes (the key is 029's
-where-stranded map). No Dask cluster; parquet-only.
+where-beached map). No Dask cluster; parquet-only.
 
 ```python
 import json
@@ -330,11 +330,11 @@ print(f"season {season}: {len(conn):,} rows, years {years}, "
       f"months {sorted(conn['release_month'].unique())}")
 ```
 
-# Stranded deposits (survival-weighted runs only)
+# Beached deposits (survival-weighted runs only)
 
 `w_obs` counts each hour at the surviving weight `exp(−A)`, so an origin's
 weighted row is short of its unweighted one by `Σ_hours (1 − exp(−A))`.
-`1 − exp(−A(t))` is the weight stranded by age `t`, i.e. the sum of the
+`1 − exp(−A(t))` is the weight beached by age `t`, i.e. the sum of the
 deposits made before `t`, so the shortfall over ages `[0, T)` is
 `Σ_deposits weight · (T − deposit_age)`. The `024e` beaching store of the
 same member holds those deposits per `(release_hex, release_doy,
@@ -346,7 +346,7 @@ release years and season filter as the connectivity rows; the partitions
 must agree with the 024g ones on the window, binning and rate-model point.
 
 ```python
-STRANDED = "stranded"
+BEACHED = "beached"
 
 if member:
     beach_files, beach_years = find_partitions(
@@ -391,7 +391,7 @@ if member:
     )
     samples_per_day = 24 / window["output_dt_hours"]
     print(f"read {len(beach_files)} 024e partition(s): {len(deposits):,} "
-          f"deposit rows, Σweight {deposits['weight'].sum():,.0f} stranded")
+          f"deposit rows, Σweight {deposits['weight'].sum():,.0f} beached")
 ```
 
 # Named-subbasin axis and the matrix reduction
@@ -451,8 +451,8 @@ def row_normalise(m):
     return m.div(m.sum(axis=1).replace(0.0, np.nan), axis=0)
 
 
-def stranded(dep, horizon):
-    """Particle-time stranding removed from ages `< horizon` d, per named
+def beached(dep, horizon):
+    """Particle-time beaching removed from ages `< horizon` d, per named
     origin, in the store's timestep units: Σ weight · (T − bin midpoint)."""
     sel = dep[dep["beach_age_bin"] * age_bin_days < horizon]
     age_mid = (sel["beach_age_bin"] + 0.5) * age_bin_days
@@ -467,14 +467,14 @@ def stranded(dep, horizon):
 def share_matrix(horizon, year=None):
     """Row-normalised connectivity at `horizon`, pooled or for one release year.
 
-    A survival-weighted run appends the stranded column before normalising,
+    A survival-weighted run appends the beached column before normalising,
     so each row's denominator is the origin's unweighted particle-time.
     """
     rows = conn if year is None else conn[conn["release_year"] == year]
     m = matrix(rows, horizon, value_col)
     if member:
         dep = deposits if year is None else deposits[deposits["release_year"] == year]
-        m[STRANDED] = stranded(dep, horizon)
+        m[BEACHED] = beached(dep, horizon)
     return row_normalise(m)
 
 
@@ -492,15 +492,15 @@ MATRIX_CMAP = cmc.batlow
 def draw(ax, values, columns, norm):
     """imshow one origin × target matrix with subbasin codes as tick labels.
 
-    A trailing stranded column is set off from the subbasins by one blank
+    A trailing beached column is set off from the subbasins by one blank
     (NaN) column, labelled above the matrix (a label under it would push the
     axis label down by its own length), and each of its cells carries the
-    share as a whole percentage: the stranded shares crowd the top class or
+    share as a whole percentage: the beached shares crowd the top class or
     two, where the colour alone cannot rank them.
     """
     values = np.asarray(values, dtype=float)
     xpos = list(range(len(columns)))
-    if columns[-1] == STRANDED:
+    if columns[-1] == BEACHED:
         values = np.insert(values, len(columns) - 1, np.nan, axis=1)
         xpos[-1] += 1
         for i, v in enumerate(values[:, -1]):
@@ -509,10 +509,10 @@ def draw(ax, values, columns, norm):
     im = ax.imshow(values, norm=norm, cmap=MATRIX_CMAP)
     # Tick labels set at plot time only (AGENTS.md: don't mutate the frame
     # index for presentation).
-    if columns[-1] == STRANDED:
+    if columns[-1] == BEACHED:
         ax.set_xticks(xpos[:-1], [code(c) for c in columns[:-1]])
         top = ax.secondary_xaxis("top")
-        top.set_xticks([xpos[-1]], ["stranded (%)"])
+        top.set_xticks([xpos[-1]], ["beached (%)"])
         # Right-aligned on the column: centred, it would run off the page.
         top.get_xticklabels()[0].set_horizontalalignment("right")
     else:
@@ -543,27 +543,27 @@ def colorbar(fig, ax, im, label, ticks, tick_labels):
 PAGE_WIDTH_IN = 180 / 25.4
 # Margins (in) around the cell grid at that width: the code tick labels and
 # axis label at the left; the titles above; tick labels, axis label and the
-# colorbar below, plus the stranded column's label above where there is one.
+# colorbar below, plus the beached column's label above where there is one.
 # The figure height follows from square cells filling the remaining width, so
 # the matrix spans the page with minimal white space.
 MARGIN_LEFT_IN, MARGIN_RIGHT_IN = 0.65, 0.05
 MARGIN_TOP_IN, MARGIN_BOTTOM_IN = 0.8, 1.1
-STRANDED_LABEL_IN = 0.25
+BEACHED_LABEL_IN = 0.25
 
 
 def matrix_figure(columns):
     """Figure + axes sized so the origin × target matrix over `columns`, in
-    square cells, fills the page width; a stranded column brings a blank gap
+    square cells, fills the page width; a beached column brings a blank gap
     column and the room for its label above the matrix."""
-    has_stranded = columns[-1] == STRANDED
+    has_beached = columns[-1] == BEACHED
     cell = (PAGE_WIDTH_IN - MARGIN_LEFT_IN - MARGIN_RIGHT_IN) / (
-        len(columns) + has_stranded
+        len(columns) + has_beached
     )
     fig, ax = plt.subplots(layout="constrained")
     fig.set_size_inches(
         PAGE_WIDTH_IN,
         len(named_ids) * cell + MARGIN_TOP_IN + MARGIN_BOTTOM_IN
-        + has_stranded * STRANDED_LABEL_IN,
+        + has_beached * BEACHED_LABEL_IN,
     )
     return fig, ax
 
@@ -629,9 +629,9 @@ save(fig, f"SubbasinConnectivity_raw_{regime}_{season}_{member_tag}_T{max_age_da
 `x / x.sum(axis=1)`: the share of an origin's cumulative particle-time
 (ages `< T` days) that sits in each target. Rows sum to 1, so origins with
 very different release counts are directly comparable. In a
-survival-weighted run the row includes the **stranded** column (last,
+survival-weighted run the row includes the **beached** column (last,
 after a blank gap): the denominator is then the origin's unweighted
-particle-time and the stranded cell the share of it lost to beaching.
+particle-time and the beached cell the share of it lost to beaching.
 One figure per horizon, on one discrete log scale shared across horizons —
 the off-diagonal shares span several decades, and a common scale makes the
 horizons comparable figure to figure. Discrete classes rather than a
@@ -740,7 +740,7 @@ for h in time_horizons_days:
 Long-form (origin, target, value) rather than wide matrices: the recipients
 join them against their own tables, and the by-year file needs a mean/min/max
 triple per cell that a wide layout cannot hold. In a survival-weighted run
-the two share files carry `target_subbasin == "stranded"` rows
+the two share files carry `target_subbasin == "beached"` rows
 alongside the subbasin targets; the `n_obs` file has none (it is the
 unweighted residence).
 
@@ -814,21 +814,21 @@ if member:
     print(f"\nsurvival weighting: Σw_obs / Σn_obs = {w / n:.3f} over the "
           f"{season} season, ages < {max_age_days} d")
 
-    # Closure of the stranded column: per named origin, the weighted
-    # particle-time over every target (-1 included) plus the stranded
+    # Closure of the beached column: per named origin, the weighted
+    # particle-time over every target (-1 included) plus the beached
     # particle-time against the unweighted particle-time. Off zero only by
     # the 10-d deposit-age binning.
-    print("\nstranded column: closure (Σw_obs + stranded) / Σn_obs − 1 per "
-          "origin, all targets; stranded share of the row")
+    print("\nbeached column: closure (Σw_obs + beached) / Σn_obs − 1 per "
+          "origin, all targets; beached share of the row")
     for h in time_horizons_days:
         sel = conn[(conn["age_bin"] * age_bin_days < h) & (conn["origin_subbasin"] >= 0)]
         per_origin = sel.groupby("origin_subbasin")[["w_obs", "n_obs"]].sum()
         closure = (
-            per_origin["w_obs"] + stranded(deposits, h).reindex(per_origin.index)
+            per_origin["w_obs"] + beached(deposits, h).reindex(per_origin.index)
         ) / per_origin["n_obs"] - 1
-        stranded_share = share[h][STRANDED].dropna()
+        beached_share = share[h][BEACHED].dropna()
         print(f"  age < {h:>4} d: closure {closure.min():+.4f} … {closure.max():+.4f}; "
-              f"stranded share {stranded_share.min():.3f} … {stranded_share.max():.3f} "
-              f"(min {subbasin_id_to_name[stranded_share.idxmin()]}, "
-              f"max {subbasin_id_to_name[stranded_share.idxmax()]})")
+              f"beached share {beached_share.min():.3f} … {beached_share.max():.3f} "
+              f"(min {subbasin_id_to_name[beached_share.idxmin()]}, "
+              f"max {subbasin_id_to_name[beached_share.idxmax()]})")
 ```

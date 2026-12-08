@@ -39,8 +39,8 @@
 #    Read it as "how depleted is the mass here", NOT "how much beaching
 #    happens here": `A` is a path integral accumulated before arrival, so a
 #    hex reads low because the particles reaching it took wave-exposed
-#    near-shore routes. The sink field — where stranding actually occurs — is
-#    `029`'s where-stranded map, binned on `beach_hex`. Because each panel is
+#    near-shore routes. The sink field — where beaching actually occurs — is
+#    `029`'s where-beached map, binned on `beach_hex`. Because each panel is
 #    one age bin, every particle in it has the same elapsed time, so the
 #    variation is route, not age.
 #

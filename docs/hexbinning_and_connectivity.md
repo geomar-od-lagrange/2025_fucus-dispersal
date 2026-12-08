@@ -173,23 +173,23 @@ CSVs keep the full HELCOM names in that row order. Three views:
 - **Interannual range** — the row-normalised connectivity recomputed per release year,
   reduced to mean / min / max per (origin, target, horizon).
 
-**Stranded column (survival-weighted runs).** `w_obs` counts each hour at
+**Beached column (survival-weighted runs).** `w_obs` counts each hour at
 `exp(−A)`, so a weighted row falls short of the unweighted one by
-`Σ_hours (1 − exp(−A))`. Since `1 − exp(−A(t))` is the weight stranded by age
+`Σ_hours (1 − exp(−A))`. Since `1 − exp(−A(t))` is the weight beached by age
 `t`, that shortfall over `[0, T)` equals `Σ_deposits weight · (T − age)`. 028
 rebuilds it from the [024e beaching store](beaching.md#store-schema) of the
 same member (same release years and season; deposit age at the
 `beach_age_bin` midpoint; origin = the key's `helcom_subbasin` of
 `release_hex`, as in 024g; `-1` origins dropped) and appends it to views 2
-and 3 as a last target column `stranded`, so the row denominator is
-`Σ w_obs` over named targets + stranded ≈ the origin's unweighted
+and 3 as a last target column `beached`, so the row denominator is
+`Σ w_obs` over named targets + beached ≈ the origin's unweighted
 particle-time. Without it, row-normalising would show shares of the
 *surviving* particle-time and hide per-origin beaching loss. The notebook
-prints the closure `(Σw_obs + stranded)/Σn_obs − 1` per origin (all targets);
+prints the closure `(Σw_obs + beached)/Σn_obs − 1` per origin (all targets);
 for the production member, 2016–2024, ALL it is −4.8 %…+0.05 % at 30 d and
 −0.8 %…+0.01 % at 180 d (10-d deposit-age binning). The 024e partitions must
 agree with the 024g ones on window, binning, `output_dt_hours` and the
-rate-model point. Unweighted runs carry no stranded column.
+rate-model point. Unweighted runs carry no beached column.
 
 Both stores are cut to one window, ages `< max_age_days` (a 028 parameter,
 default 180 d; horizons default 30/60/90/180 d): 024g records its own window
@@ -201,7 +201,7 @@ unweighted raw matrix would cover different ages.
 Exports land under `output_root/Exports/028/` as long-form CSV,
 `connectivity_<regime>_<season>_<member-or-unweighted>_T<horizon>d_` +
 `{n_obs, share, share_by_year}.csv` (value columns `n_obs`, `share`, and
-`share_mean` / `share_min` / `share_max` / `n_years`; the two share files carry `target_subbasin == "stranded"` rows in a
+`share_mean` / `share_min` / `share_max` / `n_years`; the two share files carry `target_subbasin == "beached"` rows in a
 survival-weighted run); figures under
 `output_root/Figures/028/` with the same tags in the filename.
 
@@ -247,8 +247,8 @@ because it absorbs Skagerrak water that is legitimately not Baltic.
 
 Centroid-within left 39,145 of 43,601 hexes at `-1`, including 1,855 of
 the 2,604 hexes that carry BSH coastline (71 % of the domain's coast
-length) and 614 of the 1,207 hexes that ever receive stranded weight —
-49.2 % of the stranded weight of `step_wc0p1_ts3_tcinf_tf1_tw0` (2000 m band) and
+length) and 614 of the 1,207 hexes that ever receive beached weight —
+49.2 % of the beached weight of `step_wc0p1_ts3_tcinf_tf1_tw0` (2000 m band) and
 52.0 % of the inert `step_wc0p1_ts3_tcinf`. That is not an outside class,
 it is a processing error, and it made every subbasin-level product a
 subset of its own population.

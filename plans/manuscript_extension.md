@@ -32,7 +32,7 @@ Annotate inline with `> **WR:** …` under any item; open choices are marked
   two-regime R1 figure (P2).
 - Beaching and survival exist for `surface_stokes` only (the only regime
   with 024d sidecars). That matches the biology — negatively buoyant
-  material does not strand — and is stated once in Results, not treated
+  material does not beach — and is stated once in Results, not treated
   as a gap.
 
 ## Phase A — bring `main.tex` to the code's current state
@@ -87,7 +87,7 @@ decisions that follow from it:
   = 180 (cheap reducer reruns; [horizons_and_weighting.md](done/horizons_and_weighting.md) D1).
 - **Count only what floated.** `surface_stokes` heatmaps and connectivity
   read the survival-weighted stores (024f, 024g), not the raw counts.
-  `bottom` stays unweighted (nothing strands); R1 states that it compares
+  `bottom` stays unweighted (nothing beaches); R1 states that it compares
   weighted surface against unweighted bottom.
 - **Spread is an area, not a distance.** R1 is quantified by areas (P3) and
   `sqrt(area)` as the length scale. No along-track distance anywhere: it
@@ -157,10 +157,10 @@ Each item: what the note asks, what exists, what is proposed.
 ### P5. Beaching by origin → destination over time (notes Q4, Fig 5)
 
 - Exists: 024e store carries `release_hex`, `beach_hex`, `beach_age_bin`;
-  029 maps stranding; 028 does the row-normalised connectivity matrix per age horizon on the
+  029 maps beaching; 028 does the row-normalised connectivity matrix per age horizon on the
   connectivity stores.
 - The note's pie-per-cell (Nadal et al. 2024) does not read at 17 × 17.
-  Proposed: an origin-subbasin → stranding-subbasin matrix of beached weight
+  Proposed: an origin-subbasin → beaching-subbasin matrix of beached weight
   per age horizon (30/60/90/180 d; 028's view 2 pattern on the 024e store), on a grouped
   axis of ~6–8 regions for the main text; full 17 in supplement + CSV.
 - **Decided (WR, 2026-10-20): keep 17 × 17 for now** in the main text;

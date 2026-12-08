@@ -58,7 +58,7 @@ compute node via `pixi run`.
   written up in [../docs/beaching.md](../docs/beaching.md); the plan is in
   [done/trap_from_shoreclass.md](done/trap_from_shoreclass.md). `trap_flat =
   1`, `trap_wall = 0` is now the production point, which drops the beached
-  fraction from 77 % to 42 % and leaves 1 207 of 1 824 stranding hexes
+  fraction from 77 % to 42 % and leaves 1 207 of 1 824 beaching hexes
   receiving weight. Consequence for §5a: the seasonal spread of the beached
   fraction shrinks from ~20 points to ~7 and no longer exceeds the
   interannual spread within a season, so *season as the primary axis* is now
@@ -215,14 +215,14 @@ the §1/§2 relative maps and a production estimate:
 **Implemented (weighted scheme).** The heavy pass is now
 `024d_BuildBeachingForcing`, which caches the rate-model-free ingredients
 (onshore Stokes, distance to land, hex id, shore flag, displacement) per real
-drifter and hour; `024e_BuildBeaching` reduces it to the stranding store and
+drifter and hour; `024e_BuildBeaching` reduces it to the beaching store and
 `024f_BuildSurvivalOccupancy` to the survival-weighted occupancy store, each
 in seconds per zarr per rate-model member. `029_BeachingMaps`,
 `030_SurvivalHeatmaps` and `031_BeachingSweep` are the parquet-only consumers.
 Beaching uses the **weighted / fractional** deposition scheme (each particle
-deposits fractional stranding weight along its coastal path; deterministic,
+deposits fractional beaching weight along its coastal path; deterministic,
 noise-free at the high-age tail, composes with a Fucus lifetime `L(t)`) — the
-retired stochastic first-stranding draw agreed to <0.2 % on totals. The rate is
+retired stochastic first-beaching draw agreed to <0.2 % on totals. The rate is
 a two-state hazard, `1/τ = 1/τ_calm + trap·r(w_on)/τ_strong` in band, with
 `trap = trap_wall + (trap_flat − trap_wall)·ff/100` driven by the shoreline
 flat fraction; production runs it at `1.0/0.0`, so onshore wave forcing and

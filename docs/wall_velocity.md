@@ -70,7 +70,7 @@ zarrs, plan §Fix).
   sliding onshore flow becomes `ε / (ε + f·|U_open|)`
   ([bottom_friction.md](bottom_friction.md)).
 - Sensitivity: ε = 0 → ε > 0 is a large systematic shift (no pinning, more
-  stranding); within ε = 1–3 mm/s results differ beyond the sampling floor,
+  beaching); within ε = 1–3 mm/s results differ beyond the sampling floor,
   non-monotonically, while a 1e-4 relative change of ε or ≤ 1 m release
   jitter stays at the floor (plan §Fix, "Sweep result"). The authors fixed
   ε = 2 mm/s; the paper carries no ε sensitivity.
@@ -86,7 +86,7 @@ is dry at release but floods later is a water seed.
 
 ## Considered, rejected
 
-- Post-process stalled drifters as stranded: leaves pinned positions in
+- Post-process stalled drifters as beached: leaves pinned positions in
   every occupancy store; a methods decision, not a numerical fix.
 - Random walk with reflecting walls: adds physics (diffusivity) the study
   does not otherwise carry.

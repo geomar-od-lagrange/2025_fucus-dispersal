@@ -120,7 +120,7 @@ output_root = "../output"
 shoreclass_path = ""
 
 # One (regime, release_year) per run: surface_stokes, bottom or bottom_ub49.
-# Every regime strands under the same criterion — the surface onshore Stokes
+# Every regime beaches under the same criterion — the surface onshore Stokes
 # at the drifter position, inside the near-shore band (docs/beaching.md).
 regime = "surface_stokes"
 release_year = 2019
@@ -417,7 +417,7 @@ print(f"flat fraction: {rast['n_snapped']:,} of {rast['n_shoreclass']:,} "
 #
 # **The WAM grid does not cover the BSH water mask**, and a bare nearest-cell
 # lookup returns NaN→0 there — which for beaching means *rate zero*, i.e. a
-# coastline that cannot strand under any rate model. That is a structural
+# coastline nothing can beach on under any rate model. That is a structural
 # bias, not a parameter choice: ~20 % (coarse) / ~34 % (fine) of near-shore
 # BSH water cells inside the WAM bbox sit on WAM **static land**, and WAM's
 # bbox (lon ≥ 9.01°E) excludes the German Bight strip entirely. So the field

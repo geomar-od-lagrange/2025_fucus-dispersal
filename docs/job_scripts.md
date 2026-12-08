@@ -43,7 +43,8 @@ output_root/Figures/
   037/  MedianAgeGrid_<regimes>_<season>_r<radius>m_<both|weighted>.png
   038/  ConnectivityMatrixGrid_<regimes>_<weighting>_<season>.png
   039/  TrajectoryOverview_<regimes>_n<n_tracks>.png
-  040/  ChainGrid_<season>_T<h>d_r<radius>m_<member>_{friction,stranding}.png
+  040/  ChainGrid_<season>_T<h>d_r<radius>m_<member>_{friction,beaching}.png
+  041/  BeachingTimeSeries_<regimes>_<YYYYMMDD>.png
 ```
 
 Every map reads its subbasin borders from
@@ -65,9 +66,9 @@ products of `025`/`026`/`026a`/`026b`/`027`/`029`/`033`, long-form CSV for
 (`026_medianage_<regime>_<season>_<member-or-unweighted>.geojson`), its area-holding-a-share table
 (`026_areas_<regime>_<season>_<member-or-unweighted>.csv`) and `029`'s afloat
 share per origin subbasin
-(`afloat_by_origin_<regime>_<season>_<member>.csv`) and stranded-% curves,
-pooled (`stranded_curve_<regime>_<season>_<member>.csv`) and per release year
-(`stranded_curve_by_year_<regime>_<season>_<member>.csv`).
+(`afloat_by_origin_<regime>_<season>_<member>.csv`) and beached-% curves,
+pooled (`beached_curve_<regime>_<season>_<member>.csv`) and per release year
+(`beached_curve_by_year_<regime>_<season>_<member>.csv`).
 
 ## Wall fields (005)
 
@@ -475,16 +476,17 @@ away.
 | `024c_BuildHexConnectivity_job.sh` | `[regime] [year] [hex_radius]` (reads the 024 counts store, writes connectivity) |
 | `025_HexHeatmaps_job.sh`, `026*_job.sh` | `[regime] [season] [hex_radius] [member]` — empty `member` reads the unweighted 024 counts store, a tag reads 024f (also pass `-p data_root ${repo_root}/data` for the coastline and the fine-grid bbox) |
 | `027_HexDistanceQuantiles_job.sh` | `[regime] [hex_radius] [season]` |
-| `028_SubbasinConnectivityMatrix_job.sh` | `[regime] [hex_radius] [season] [member]` — empty `member` reads the unweighted 024c store, a tag reads 024g plus the same member's 024e store (stranded column) |
+| `028_SubbasinConnectivityMatrix_job.sh` | `[regime] [hex_radius] [season] [member]` — empty `member` reads the unweighted 024c store, a tag reads 024g plus the same member's 024e store (beached column) |
 | `029_BeachingMaps_job.sh`, `030_SurvivalHeatmaps_job.sh` | `[regime] [hex_radius] [member] [season]` |
 | `031_BeachingSweep_job.sh` | `[regime] [hex_radius] [members_csv] [labels_csv] [baseline_member] [season]` |
-| `034_BottomFriction_job.sh` | `[season] [hex_radius] [member] [weighting]` — `bottom` vs `bottom_ub49` on the releases both hold; `weighting` `unweighted` (024 counts) or a 024f tag (survocc); stranded % from the 024e `member` |
-| `035_AreaTimeSeries_job.sh` | `[season] [hex_radius] [member] [layout]` — draws `surface_stokes` and `bottom_ub49`, each at 026 tag `member` (default the production member) and with its 029 beaching curve; `layout` `regimes` (default, one season) or `seasons` (every season × release year as swarms, `season` ignored; also reads 029's per-year export `stranded_curve_by_year_*.csv`, so after 029); executed notebook `035_AreaTimeSeries_<layout>_<season>_r<radius>m.ipynb` |
+| `034_BottomFriction_job.sh` | `[season] [hex_radius] [member] [weighting]` — `bottom` vs `bottom_ub49` on the releases both hold; `weighting` `unweighted` (024 counts) or a 024f tag (survocc); beached % from the 024e `member` |
+| `035_AreaTimeSeries_job.sh` | `[season] [hex_radius] [member] [layout]` — draws `surface_stokes` and `bottom_ub49`, each at 026 tag `member` (default the production member) and with its 029 beaching curve; `layout` `regimes` (default, one season) or `seasons` (every season × release year as swarms, `season` ignored; also reads 029's per-year export `beached_curve_by_year_*.csv`, so after 029); executed notebook `035_AreaTimeSeries_<layout>_<season>_r<radius>m.ipynb` |
 | `036_SeedingMap_job.sh` | `[hex_radius]` — no season or member; also reads `land_seed` of one regime-year of trajectory zarrs (notebook defaults `surface_stokes` 2019). Not in the consumer matrix: the release set does not change between runs (driver work-list line `036 - - -`) |
 | `037_MedianAgeGrid_job.sh` | `[season] [hex_radius] [member]` — three figures from 026's median-age GeoJSONs: `weightings=both` (`member` and unweighted) for `surface_stokes,bottom` and `bottom_ub49`, `weightings=weighted` (`member` only) for `surface_stokes,bottom_ub49`; after 026. Work-list line `037 - <season> <member>` |
 | `038_ConnectivityMatrixGrid_job.sh` | `[regimes_csv] [season] [member] [weighting]` — defaults `surface_stokes,bottom_ub49 ALL <production member> with_beaching` (the paper figure); `weighting` `with_beaching` / `without_beaching` / `both`; from 028's connectivity share CSVs (`*_share.csv`) at `member` and / or unweighted; after 028. Work-list line `038 <regime> <season> <member>` draws that one regime with beaching only (the job's `weighting` default); its per-regime with \| without 2×2 needs `both` as fourth argument (run the job script directly) |
-| `039_TrajectoryOverview_job.sh` | `[regimes_csv] [n_tracks]` (default `surface_stokes,bottom_ub49` 3000) — reads `n_tracks` lon/lat columns of the trajectory zarrs and the matching 024d sidecar chunks (beaching cut, production member by default), plus one 024e partition and 029's `stranded_curve` CSV per regime for validation; no season. Not in the consumer driver |
-| `040_ChainGrid_job.sh` | `[season] [hex_radius] [member] [horizon_days]` (default ALL 6000 production member 180) — from 026's per-horizon GeoJSONs of `surface_stokes`, `bottom`, `bottom_ub49` at `member` and unweighted, two figures (`_friction`, `_stranding`); after 026. Work-list line `040 - <season> <member>` |
+| `039_TrajectoryOverview_job.sh` | `[regimes_csv] [n_tracks]` (default `surface_stokes,bottom_ub49` 3000) — reads `n_tracks` lon/lat columns of the trajectory zarrs and the matching 024d sidecar chunks (beaching cut, production member by default), plus one 024e partition and 029's `beached_curve` CSV per regime for validation; no season. Not in the consumer driver |
+| `040_ChainGrid_job.sh` | `[season] [hex_radius] [member] [horizon_days]` (default ALL 6000 production member 180) — from 026's per-horizon GeoJSONs of `surface_stokes`, `bottom`, `bottom_ub49` at `member` and unweighted, two figures (`_friction`, `_beaching`); after 026. Work-list line `040 - <season> <member>` |
+| `041_BeachingTimeSeries_job.sh` | `[seed] [release_date]` (default 20261208, date drawn from `release_years` with the seed) — reads `w_on`/`dist`/`ff` of one release date's 024d sidecars (`surface_stokes`, `bottom_ub49`) and the 024e month partition per regime for validation; production member; executed notebook `041_BeachingTimeSeries_seed<seed>[_<release_date>].ipynb`. Not in the consumer driver |
 | `033_ShorelineTypeMap_job.sh` | `[regime] [hex_radius] [member] [season] [contrast_member]`. Work-list line `033 <regime> <season> <member>` |
 
 Every default is `regime=surface_stokes`, `hex_radius=6000`. `age_bin_days`,
@@ -519,12 +521,12 @@ papermill contract and this driver only decides which combinations run:
 | 033, 036, 037, 038, 040 | not in the matrix; `WORK_LIST` lines only (037 / 040 / 038 read 026 / 028 exports, which the one-wave pool cannot order) | — |
 
 The units run as one flat `xargs` pool with no ordering among them, except
-035: it reads the 026 area CSVs and 029 stranding curves of every regime, so
+035: it reads the 026 area CSVs and 029 beaching curves of every regime, so
 the 035 units form a second wave that starts once every other unit has
 finished. `LIST_ONLY=1 bash scripts/025-031_ConsumersAll_job.sh` prints the
 160 units; `STAGES` / `REGIMES` / `SEASONS` restrict the matrix (default
 regimes `surface_stokes bottom bottom_ub49`; 035 needs `surface_stokes` or
-`bottom` among them, 034 `bottom_ub49`, or `bottom` once `bottom_ub49` counts
+`bottom_ub49` among them, 034 `bottom_ub49`, or `bottom` once `bottom_ub49` counts
 exist). With the default regimes (`REGIMES` unset) a regime's unit is listed
 only where the store it reads (counts, distance, connectivity, or the
 production member's beaching / survocc / survconn) is on disk, so a run before
@@ -566,7 +568,7 @@ D  025-035 consumers, the chain's regimes afterok on every A job and on C
 E  headline regeneration                  afterok on D
 ```
 
-Every regime has a B and a C: all regimes strand under the same criterion
+Every regime has a B and a C: all regimes beach under the same criterion
 ([beaching.md](beaching.md)). D runs the consumer matrix for
 the chain's regimes only (`REGIMES`, exported to the job), so a chain over
 `bottom_ub49` redraws 025–028 for it and 034, not the whole study.

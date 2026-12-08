@@ -30,7 +30,7 @@
 # (see [beaching.md](../docs/beaching.md)). `A` only grows inside the
 # near-shore band, so open-water residence is undiluted; a particle that
 # lingers in a wave-exposed near-shore band loses weight fast. This is the
-# deterministic occupancy analogue of 024e's fractional stranding: 024e
+# deterministic occupancy analogue of 024e's fractional beaching: 024e
 # records where the weight *leaves* (`beach_hex`), this records where the
 # still-drifting weight *is* (`target_hex`).
 #
@@ -122,10 +122,10 @@ age_bin_days = 10
 output_dt_hours = 1
 
 # Rate model: a two-state hazard. Nothing happens below the onshore-Stokes
-# threshold `w_c`, and in-band particles strand on a `tau_strong_hours`
+# threshold `w_c`, and in-band particles beach on a `tau_strong_hours`
 # timescale above it, plus an optional forcing-independent background
 # `tau_calm_days` — expressing "drifts for a year in ordinary conditions,
-# strands within hours in strong waves".
+# beaches within hours in strong waves".
 
 # --- step-hazard parameters ---
 # Onshore-Stokes threshold (m/s); THE sweep axis.

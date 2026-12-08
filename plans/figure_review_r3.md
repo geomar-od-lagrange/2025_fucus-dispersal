@@ -33,17 +33,17 @@ prototype).
   the effective per-hex value is accurate. The unattributed share stays in
   the title or caption. A diverging map implies a meaningful midpoint, and
   0.5 is not one.
-- **Fig 2 right panel = stranded fraction by origin.** For each release hex,
-  the share of its drifters stranded within 180 d. It is computed from the
+- **Fig 2 right panel = beached fraction by origin.** For each release hex,
+  the share of its drifters beached within 180 d. It is computed from the
   024e table: Σ `weight` with `beach_hex ≥ 0` and `beach_age_bin < 18`,
   divided by Σ `weight`, per `release_hex`, pooled like the left panel.
   Confirmed by the authors.
 - **Connectivity keeps its own colormap** (authors: distinct from the
   dilution turbo, but with more structure). Row-normalised connectivity and dilution
   are different quantities, so they should not share colours.
-- **Fig 3 + 5 merge in 035.** 029 exports the stranded curve as CSV and 035
-  draws three stacked panels on one shared x-axis. Stranding is cumulative by
-  age, so "stranded by age T" and "area at horizon T" share the x-axis.
+- **Fig 3 + 5 merge in 035.** 029 exports the beached curve as CSV and 035
+  draws three stacked panels on one shared x-axis. Beaching is cumulative by
+  age, so "beached by age T" and "area at horizon T" share the x-axis.
 
 ## Work items
 
@@ -75,13 +75,13 @@ prototype).
     key sidecar `subbasin_id_to_name`.
 - **Fig 2 (029):** one full-width figure with two panels side by side, each
   with its own colourbar below.
-  - Left: the current stranded map, without codes or release markers.
-  - Right: stranded % by release hex at 180 d, linear 0–100 %, default
+  - Left: the current beached map, without codes or release markers.
+  - Right: beached % by release hex at 180 d, linear 0–100 %, default
     colormap.
 - **Fig 3 (029 + 035):**
-  - 029 writes `Exports/029/stranded_curve_{regime}_{season}_{member}.csv`
+  - 029 writes `Exports/029/beached_curve_{regime}_{season}_{member}.csv`
     with age, pooled %, per-year min and max.
-  - 035 draws two stacked panels on a shared x-axis: (a) stranded %, (b)
+  - 035 draws two stacked panels on a shared x-axis: (a) beached %, (b)
     √area holding 90 % with the area on a secondary axis.
   - Panel letters go in the panels. The x label reads "age / horizon T (d)".
   - 035 now runs after 026 and 029; update the pipeline line in AGENTS.md.
@@ -115,7 +115,7 @@ prototype).
 The PNGs made in this round are styling previews on pre-fix data. The final
 render happens after the 010 wall-velocity rerun and the 024 chain. The
 notebooks then run unchanged against the regenerated stores; R3 adds outputs
-(029 `stranded_curve_*.csv`, the per-release-hex panel) and 035 parameters,
+(029 `beached_curve_*.csv`, the per-release-hex panel) and 035 parameters,
 but no new input paths or store names.
 
 ## Status
