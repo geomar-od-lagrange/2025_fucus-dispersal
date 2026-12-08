@@ -1393,6 +1393,13 @@ is also the draw order: first at the bottom); default
   track visible over the other regime instead of a tinted haze.
   Considered hairlines (0.05–0.08 pt) at alpha 0.15–0.25 on 10 000 tracks;
   rejected, sub-pixel lines draw as antialiasing haze.
+- **Override: 256-colour palette PNG** (PIL median cut, kmeans 3, no dither)
+  after `savefig`: ~4 MB in the paper PDF instead of ~10 MB, mean pixel error
+  0.2/255, indistinguishable at 100–1600 % zoom. pdfTeX copies palette PNGs
+  into the PDF as is. Considered pngquant + oxipng (0.2 MB smaller, two more
+  dependencies), lossless oxipng (9 MB), vector PDF (12 MB, darkness depends on
+  the viewer), rasterised tracks in a PDF (7.7 MB), 450/400 dpi (heavier lines),
+  JPEG (ringing on 1-px lines); rejected.
 - **Override: 600 dpi** (the only 025–041 figure not at 300 dpi). At 300 dpi
   one pixel is 0.24 pt, so 0.12 pt lines would again be sub-pixel haze.
 - Legend upper left: one line entry per regime; no ticks (plain lon/lat axes, 026's aspect).

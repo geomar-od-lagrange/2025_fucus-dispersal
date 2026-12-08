@@ -66,6 +66,7 @@ import pandas as pd
 import xarray as xr
 from matplotlib.collections import LineCollection
 from matplotlib.lines import Line2D
+from PIL import Image
 from shapely.geometry import box
 from shapely.ops import unary_union
 
@@ -482,6 +483,11 @@ fig_path = figure_dir / f"TrajectoryOverview_{'_'.join(regimes)}_n{n_tracks}.png
 # 600 dpi, not 300: 1-px lines at 300 dpi would be 0.24 pt; thinner lines
 # render as antialiasing haze (docs/visualisations.md).
 fig.savefig(fig_path, dpi=FIGURE_DPI)
+# Override: 256-colour palette PNG, no dither (docs/visualisations.md): the
+# tracks are a few colours plus alpha blends; cuts the PDF cost ~10 -> ~4 MB.
+Image.open(fig_path).convert("RGB").quantize(
+    256, method=Image.Quantize.MEDIANCUT, kmeans=3, dither=Image.Dither.NONE
+).save(fig_path, optimize=True, dpi=(FIGURE_DPI, FIGURE_DPI))
 w_px, h_px = fig.get_size_inches() * FIGURE_DPI
 print(f"wrote {fig_path} ({w_px:.0f}x{h_px:.0f} px, {fig.get_size_inches()[1] * 25.4:.1f} mm tall)")
 print(f"runtime {time.time() - t_start:.0f} s")
