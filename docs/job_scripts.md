@@ -44,7 +44,7 @@ output_root/Figures/
   038/  ConnectivityMatrixGrid_<regimes>_<weighting>_<season>.png
   039/  TrajectoryOverview_<regimes>_n<n_tracks>.png
   040/  ChainGrid_<season>_T<h>d_r<radius>m_<member>_{friction,beaching}.png
-  041/  BeachingTimeSeries_<regimes>_<YYYYMMDD>.png
+  041/  BeachingTimeSeries_<member>.png, BeachingTracksMap_<member>.png
 ```
 
 Every map reads its subbasin borders from
@@ -487,7 +487,7 @@ away.
 | `038_ConnectivityMatrixGrid_job.sh` | `[regimes_csv] [season] [member] [weighting]` — defaults `surface_stokes,bottom_ub49 ALL <production member> with_beaching` (the paper figure); `weighting` `with_beaching` / `without_beaching` / `both`; from 028's connectivity share CSVs (`*_share.csv`) at `member` and / or unweighted; after 028. Work-list line `038 <regime> <season> <member>` draws that one regime with beaching only (the job's `weighting` default); its per-regime with \| without 2×2 needs `both` as fourth argument (run the job script directly) |
 | `039_TrajectoryOverview_job.sh` | `[regimes_csv] [n_tracks]` (default `surface_stokes,bottom_ub49` 3000) — reads `n_tracks` lon/lat columns of the trajectory zarrs and the matching 024d sidecar chunks (beaching cut, production member by default), plus one 024e partition and 029's `beached_curve` CSV per regime for validation; no season. Not in the consumer driver |
 | `040_ChainGrid_job.sh` | `[season] [hex_radius] [member] [horizon_days]` (default ALL 6000 production member 180) — from 026's per-horizon GeoJSONs of `surface_stokes`, `bottom`, `bottom_ub49` at `member` and unweighted, two figures (`_friction`, `_beaching`); after 026. Work-list line `040 - <season> <member>` |
-| `041_BeachingTimeSeries_job.sh` | `[seed] [release_date]` (default 20261208, date drawn from `release_years` with the seed) — reads `w_on`/`dist`/`ff` of one release date's 024d sidecars (`surface_stokes`, `bottom_ub49`) and the 024e month partition per regime for validation; production member; executed notebook `041_BeachingTimeSeries_seed<seed>[_<release_date>].ipynb`. Not in the consumer driver |
+| `041_BeachingTimeSeries_job.sh` | `[cases]` (default: the notebook's four author-picked drifters, `"label\|regime\|YYYYMMDD\|trajectory;…"`) — per `(regime, release date)` in `cases` reads `w_on`/`dist`/`ff` of the 024d sidecar and the 024e month partition for validation, the picked tracks from the 010 zarrs, and the data twin's coastline and shore class; production member; time-series and map figures; executed notebook `041_BeachingTimeSeries.ipynb`. Not in the consumer driver |
 | `033_ShorelineTypeMap_job.sh` | `[regime] [hex_radius] [member] [season] [contrast_member]`. Work-list line `033 <regime> <season> <member>` |
 
 Every default is `regime=surface_stokes`, `hex_radius=6000`. `age_bin_days`,

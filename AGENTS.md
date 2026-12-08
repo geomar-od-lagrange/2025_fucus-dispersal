@@ -195,12 +195,13 @@ filename.
   model-choice chains, two figures (bottom → bed friction → bed friction
   with beaching; surface + Stokes drift without → with beaching), read from 026's
   per-horizon GeoJSONs (so after 026).
-- `notebooks/041_*` — beaching time series (draft for the authors): per
-  drifter, hourly distance to land, onshore Stokes, trap factor, rate `1/τ`
-  and surviving weight `W` over 180 d, four drifters of one release date
-  chosen by explicit criteria with a seeded RNG (one event, partial steps,
-  offshore `surface_stokes`; the `bottom_ub49` twin of the first), from the
-  024d sidecars with 024e's rate model, validated against 024e.
+- `notebooks/041_*` — beaching time series and tracks: per drifter,
+  hourly distance to land, onshore Stokes, trap factor, beaching time scale `τ` and
+  surviving weight `W` over 180 d, plus a map of the tracks tinted by `W`
+  class on the shore-class coastline; four author-picked drifters
+  (`cases`: one event, partial steps, no beaching on steep shore
+  `surface_stokes`; one `bottom_ub49`), from the 024d sidecars with 024e's
+  rate model, validated against 024e per release date.
 
 ## Data access
 

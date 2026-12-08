@@ -33,7 +33,7 @@ listed here should be dropped.
 | 038 | Connectivity-matrix grid | Per-run (regimes + weighting + season) | regimes (default S \| F) × with \| without beaching, rows age < 30 \| < 180 d, from 028's CSVs |
 | 039 | Trajectory overview | Overlaid (one colour per regime) | 3 000 matched release pairs, hourly tracks cut at a sampled beaching time (else full 180 d), `release_years` pooled, from the trajectory zarrs |
 | 040 | Chain grid | Fixed regime chains + season + horizon | Mean particle density at T = 180 d, two figures: bottom → bed friction → bed friction with beaching; surface + Stokes drift without → with beaching, from 026's GeoJSONs |
-| 041 | Beaching time series | Cases as columns (three `surface_stokes`, one `bottom_ub49`) | One release date, four drifters chosen by explicit criteria, five hourly panels over 0–180 d: distance, `w_on`, trap, `1/τ`, `W`, from the 024d sidecars |
+| 041 | Beaching time series and tracks | Cases as columns (three `surface_stokes`, one `bottom_ub49`); one map | Four author-picked drifters (`cases`), five hourly panels over 0–180 d: distance, `w_on`, trap, `τ` (log), `W`, from the 024d sidecars; their tracks tinted by `W` class on shore-class coastline |
 
 ## Cross-cutting choices
 
@@ -1430,56 +1430,94 @@ above the top and undrawn, and the maximum density.
 - Run after 026 at `member` and unweighted for all three regimes; off the
   consumer matrix (work-list line `040 - <season> <member>`).
 
-## Notebook 041 — Beaching time series (special case)
+## Notebook 041 — Beaching time series and tracks (special case)
 
 [`041_BeachingTimeSeries`](../notebooks/041_BeachingTimeSeries.py)
-(`scripts/041_BeachingTimeSeries_job.sh [seed] [release_date]`): a draft
-for the authors showing the beaching rate model ([beaching.md](beaching.md))
-along single drifters. Reads `w_on`, `dist`, `ff` of one release date's 024d
-sidecars (`regime_surface`, `regime_contrast`) and rebuilds `a = Δt/τ` with
-024e's copied exponent at `member` (production by default; tag rebuilt and
-asserted). Validation as 039: residual `Σ W(max_age_days)` per
-`release_hex` of each whole sidecar against the 024e month partition
-(`beach_hex == -1`, same `release_doy`), max rel. diff < 1e-5.
+(`scripts/041_BeachingTimeSeries_job.sh [cases]`): the beaching rate model
+([beaching.md](beaching.md)) along a few author-picked drifters, two
+figures. Per `(regime, release date)` in `cases` it reads `w_on`, `dist`,
+`ff` of the 024d sidecar and rebuilds `a = Δt/τ` with 024e's copied
+exponent at `member` (production by default; tag rebuilt and asserted);
+tracks come from the 010 trajectory zarrs (`sel(trajectory=…)`). Validation
+as 039, once per `(regime, release date)` used: residual `Σ W(max_age_days)`
+per `release_hex` of the whole sidecar against the 024e month partition
+(`beach_hex == -1`, same `release_doy`), max rel. diff < 1e-5; each picked
+trajectory must be in the sidecar (a real drifter).
+
+**Selection = the author's pick.** `cases` = `"label|regime|YYYYMMDD|trajectory;…"`,
+coloured C0, C1, … in order. Default:
+
+| colour | label | regime | release | traj | why |
+|---|---|---|---|---|---|
+| C0 | one event | `surface_stokes` | 2016-02-25 | 65587 | fast event: `W` drops from ~1 to ~0 in one beaching episode |
+| C1 | partial steps | `surface_stokes` | 2019-08-29 | 81677 | stepwise losses, one of them in a model-coastline corner |
+| C2 | no beaching (steep shores) | `surface_stokes` | 2016-02-25 | 12187 | never beaches: stays on steep / wall shore (trap 0) |
+| C3 | bottom, bed friction | `bottom_ub49` | 2019-08-29 | 70488 | bottom drifter that loses weight only in the few hours of strong onshore surface Stokes drift |
+
+Considered keeping the criteria-based search (thresholds + seeded RNG draw)
+as a `cases = ""` path; rejected, two selection paths double the notebook
+and parameter cell for a pick that is made once (git history keeps it).
+
+**Time series** — `Figures/041/BeachingTimeSeries_<member>.png`,
+180 mm × 150 mm, 300 dpi; one column per case, rows (`sharey` per row):
 
 | row | quantity | note |
 |---|---|---|
 | 1 | distance to land (km) | `dist·25 m`; beyond `band_max_m` (5 km) blank; `band_m` line |
 | 2 | `w_on` (m s⁻¹) | `w_c` line |
 | 3 | trap = `trap_wall + (trap_flat − trap_wall)·ff/100` | in band only |
-| 4 | `1/τ` (h⁻¹), linear | 0 where `τ = ∞` (outside band, `w_on < w_c`); a log-`τ` axis would be blank most of the time |
-| 5 | `W = exp(−A)` | `A = Σ a` |
+| 4 | `τ` (h), log, 1–1000 h (partial steps reaches 300 h at trap 0.01) | one dot per hour with finite `τ`; blank where `τ = ∞` (outside band, `w_on < w_c`) |
+| 5 | `W = exp(−A)`, linear | `A = Σ a`; guides at 0.5 and 0.25, the map's tint-class edges |
 
-Cases (thresholds are parameters; the seeded RNG, printed, draws the date
-from `release_years` unless `release_date` is set, then one drifter per
-case among the candidates):
+Prints a per-case table (in-band hours, rate-on hours, `W` at 30/90/180 d)
+and per case the finite-`τ` hours, their range and how many lie above the axis.
 
-| case | regime | criterion (defaults) |
-|---|---|---|
-| one event | `surface_stokes` | `W` < 0.9 first at ≥ 5 d, < 0.1 within 24 h after; matched twin real and ≥ 240 h in band |
-| partial steps | `surface_stokes` | 3–6 events (runs of `a > 0`, merged across gaps < 120 h) removing ≥ 10 % each, none > 80 %, `W(180 d)` ≤ 0.2 |
-| offshore | `surface_stokes` | `W(180 d)` ≥ 0.99, ≤ 20 % of hours in band, ≥ 25 % beyond 5 km |
-| bed twin | `bottom_ub49` | same date and trajectory index as "one event" (same release cell, 039) |
+- `τ` on a log axis rather than `1/τ` linear: the trap factor scales `τ`
+  (`τ_strong/trap`, 3 h at trap 1), which reads as a level on a log axis.
+  Considered `1/τ` linear with 0 for `τ = ∞`; rejected, `τ` in hours reads directly against `τ_strong`. No
+  `A` panel: `W` carries it.
 
-`Figures/041/BeachingTimeSeries_<regime_surface>_<regime_contrast>_<YYYYMMDD>.png`,
-180 mm × 150 mm, 300 dpi; prints the candidate counts and a per-case table
-(in-band hours, rate-on hours, events, `W` at 30/90/180 d).
-
-- Cases as columns, quantities as rows (`sharey` per row): one figure,
-  each quantity compared across cases on one scale. Considered one figure
-  per case; rejected, the cross-case contrast is the point.
+- Cases as columns, quantities as rows: each quantity compared across cases
+  on one scale. Considered one figure per case; rejected, the cross-case
+  contrast is the point.
 - **Override: `linewidth=0.8`** — 4 320 hourly samples share a ~40 mm
   panel; the default 1.5 pt merges neighbouring spikes into a block.
-- Thresholds drawn in C1 over the C0 data, named in the suptitle rather
-  than a legend (a legend covers the data in 25 mm rows); short row labels
-  for the same reason.
-- "Offshore" also needs a share beyond 5 km: surface drifters with almost
-  no in-band hours and `W ≈ 1` are typically held still a few cells off the
-  coast, not offshore. Most `W ≈ 1` surface drifters sit in band
-  (median ~40 % of hours) on wall shore or without a strong-wave hour.
-- The twin criterion asks for in-band hours so the contrast is a coastal
-  bed drifter; the twins start in the same release cell, not at the same
-  point (within-cell jitter per run).
+- **Override: each column in its case colour**, matching the map;
+  thresholds in mid-grey (`"0.5"`, every cycle colour names a case), named
+  in the suptitle rather than a legend (a legend covers the data in 25 mm
+  rows); short row labels for the same reason.
+- **Override: `τ` as dots** (`marker="."`, markersize 2, no line):
+  finite-`τ` hours are often isolated, and a line through the NaN gaps
+  would drop them.
+- **Override: `W` guides** at `w_hi`/`w_lo` in mid-grey, 0.5 pt, thinner than
+  the data so they read as guides.
+- **Override: column titles** at the body font size (`"medium"`), labels
+  wrapped at 20 characters, so four columns' titles do not collide.
+
+**Map** — `Figures/041/BeachingTracksMap_<member>.png`, 180 mm wide
+(height fitted to the map, 026's loop), 300 dpi; plain lon/lat axes with
+039's aspect, extent = all tracks ± `map_margin_deg` (0.6°). Backdrop as
+039: model coastline (fine grid first) black 0.5 pt, 006 borders mid-grey
+1.1 pt. The BSH coastline points of the data twin's shore-class table
+(`shoreclass_bsh_coastline`, seam and unclassified points dropped) are
+coloured by flat fraction: flat ≥ 0.5 C9, mixed 0.1–0.5 C8, steep < 0.1 C5.
+Zoom inset (`zoom_*`, 10.12–10.45 °E, 55.70–56.10 °N) on the bottom
+drifter, over Norway / the Skagerrak at the left, below the legend.
+
+- **Override: line tint = `W(t)` class.** Per hourly segment the case
+  colour blended towards white, `f·colour + (1 − f)·white`, `f` = 1
+  (`W ≥ w_hi` = 0.5), 0.55 (`w_lo` = 0.25 ≤ `W` < 0.5), 0.25 (`W` < 0.25);
+  three grey legend entries name the classes. Considered a continuous fade
+  to white; rejected, the tint cannot be read back as a `W` value. Segments
+  stacked by mean tint (zorder), so a pale track never covers a saturated one.
+- **Override: release dot** markersize 2.5, black edge 0.3 pt — small, but
+  distinct on its own track; no other markers (029 maps where beaching
+  happens).
+- **Override: shore dots** `s` = 0.15 (map), 3 (inset), unedged — they
+  colour the coastline rather than bury it; legend handles enlarged.
+- **Override: fonts** legend 6 pt (eleven entries in the emptiest corner),
+  title 8 pt (one line), inset ticks 5 pt (a ~45 mm inset); inset frame
+  lines grey `"0.3"`.
 
 ## Cross-references
 
