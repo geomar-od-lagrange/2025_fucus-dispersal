@@ -250,11 +250,14 @@ interior to the time axis. Check `2d_fields/` for missing 6-hourly stems across
 every year a run window touches *before* submitting.
 
 **The 2025 holes.** 2016-2024 are hole-free: every 6-hourly stem is present in
-both grids for both regimes. 2025 is not, and the cause is upstream, not the
-extraction: 25 raw BSH c-files in the source archive are corrupt (HDF read
-error; 1-50 MB against 50-96 MB for their neighbours) and 5 timestamps were
-never delivered. Re-running `003` cannot fix either; it needs a BSH
-re-delivery. The result, per regime:
+both grids for both regimes. 2025 is not, and the cause is the raw archive,
+not the extraction: 25 raw BSH c-files (16 fine, 9 coarse) are truncated (HDF
+read error) and 5 stems are absent in both grids. BSH OpenData holds intact
+copies of all 25 plus 2 of the absent stems (2025102218, 2025123118); only
+2025072412, 2025072418 and 2025072500 are missing upstream too. Recovery
+(re-download, rerun 003/005/010) is tracked in
+[issue #13](https://github.com/geomar-od-lagrange/2025_fucus-dispersal/issues/13).
+The result, per regime, as long as the archive is unrepaired:
 
 | | |
 |---|---|

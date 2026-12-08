@@ -88,9 +88,11 @@ Failure modes seen on 2026-09-15:
 
 ## Data caveats
 
-The 2025 forcing is not hole-free and the cause is upstream: **25 raw BSH
-c-files in the source archive are corrupt** (HDF read errors) and need a
-re-delivery from BSH. The resulting hole table, the hole-free release
+The 2025 forcing is not hole-free: **25 raw BSH c-files in the source archive
+are truncated** (HDF read errors) and 5 stems are absent. 27 of the 30 stems
+are intact on BSH OpenData; 3 (2025-07-24/25) need BSH — see
+[issue #13](https://github.com/geomar-od-lagrange/2025_fucus-dispersal/issues/13).
+The resulting hole table, the hole-free release
 boundary and which release years interpolate across holes are in
 [../docs/job_scripts.md](../docs/job_scripts.md) §"The Parcels runs (010)" —
 read it there rather than duplicating it. Short version: hole-free to
