@@ -85,17 +85,22 @@ between commands — pass relative paths to tools (e.g.
 `(cd notebooks && ...)` for one-off needs. Don't pass `-C <path>` to
 `git` for ordinary repo-root operations; it already operates on the cwd.
 
-**`./data/` is a submodule — pwd matters.** `./data/` points at the data
-twin repo (see §Data access), so git commands inside `data/` act on the
-*submodule*, not the main repo. A plain `git status` in `data/` reports
+**`./data/` and `./paper/` are submodules — pwd matters.** Both point at
+foreign repos (see §Data access and §Manuscript), so git commands inside
+them act on the *submodule*, not the main repo. A plain `git status` in `data/` reports
 only twin-side changes and ignores every modification in the main tree;
 `git rm --cached -r data/` from inside `data/` resolves `data/data/` and
 fails outright. Never leave cwd sitting inside `data/` between unrelated
-commands — if you need to operate on the submodule (fetch, pull, the
-rare twin push), use an explicit `(cd data && git <cmd>)` subshell so
-cwd returns to the repo root automatically, or prefix a single command
-with `git -C data <cmd>` (this is the one exception to the "no `-C`"
-rule above).
+commands — if you need to operate on a submodule (fetch, pull, the rare
+twin push), use an explicit `(cd data && git <cmd>)` subshell so cwd
+returns to the repo root automatically, or prefix a single command with
+`git -C data <cmd>` (this is the one exception to the "no `-C`" rule
+above).
+
+A submodule checkout does not follow the superproject across branches.
+After `git switch`, `git status` reports ` M data` whenever the recorded
+gitlink and the checkout disagree; run `git submodule update` to
+reconcile, and never `git add` a gitlink you did not deliberately move.
 
 ## Pipeline stages
 
@@ -105,11 +110,19 @@ filename.
 
 - `notebooks/00x_*.{md,py}` — inputs and preprocessing (start-location
   prep, Stokes download, 2D-field extraction, BSH coastline
-  extraction), with `scripts/00x_*_job.sh` SLURM wrappers.
-- `scripts/010_FucusDispersal_{surface,bottom,surface_stokes}_job.sh` +
-  `notebooks/010_FucusDispersal.md` — Parcels runs, papermill-swept
-  across (year, doy, regime). Writes trajectory zarrs under
-  `output_root/Trajectories/<regime>/<year>/`.
+  extraction, wall-velocity and land fields per nest × regime for 010
+  (`005`, after 003), and the subbasin borders every map draws, continuous
+  and ending on the model coastline (`006`, docs/visualisations.md
+  "Subbasin borders")), with `scripts/00x_*_job.sh` SLURM wrappers.
+- `scripts/010_FucusDispersal_{surface_stokes,bottom,bottom_ub49}_job.sh` +
+  `notebooks/010_FucusDispersal.py` — Parcels runs, papermill-swept
+  across (year, doy, regime), RK4 with a wall velocity ε = 2 mm/s off
+  land and a land-step reject (docs/wall_velocity.md); `bottom_ub49` is
+  the bottom run with bed friction at U_b = 49 mm/s
+  (`break_off_speed_mm_s`, docs/bottom_friction.md). Writes trajectory
+  zarrs under `output_root/Trajectories/<regime>/<year>/`, with a
+  per-trajectory `land_seed` flag that defines the real-drifter set
+  downstream.
 - `notebooks/020..023_*.md` — per-trajectory visualisations (raw lines,
   time stats, distance vs. time, density + mean-age heatmaps).
 - `notebooks/024a_*` — static hex key (geometry/attrs, once per radius);
@@ -120,21 +133,75 @@ filename.
   024 counts store.
 - `notebooks/024d_*` — beaching forcing sidecar: per real drifter and
   hour, the rate-model-free ingredients (onshore Stokes, distance to
-  land, hex id, shore flag, displacement), one zarr per trajectory zarr.
-  The heavy trajectory + raw-Stokes pass. `notebooks/024e_*` (stranding
+  land, hex id, shore flag, displacement), one zarr per trajectory zarr,
+  for every regime (all beach under the same surface-Stokes criterion in
+  a 750 m band, docs/beaching.md).
+  The heavy trajectory + raw-Stokes pass. `notebooks/024e_*` (beaching
   weight) and `notebooks/024f_*` (survival-weighted occupancy) are
   seconds-per-zarr reducers over it, one store per rate-model member.
+- `notebooks/024g_*` — survival-weighted connectivity: the same `exp(−A)`
+  weighting as 024e/024f applied to 024c's origin→target subbasin axis,
+  reduced from the 024d sidecar. One store per rate-model member; emits
+  both `w_obs` and `n_obs` so 028 compares weighted and unweighted on one
+  population (real drifters only, as every store).
 - `notebooks/025_*`, `notebooks/026_*`, `notebooks/026a_*`,
   `notebooks/026b_*`, `notebooks/027_*`, `notebooks/028_*`,
   `notebooks/029_*`, `notebooks/030_*`, `notebooks/031_*` — lightweight
-  parquet-only consumers (no Dask cluster): hex density (025),
-  elapsed-time-horizon density via the counts `age_bin` axis (026), the
-  same horizon maps split per origin subbasin (026a) and per origin
-  subbasin × release year (026b), per-source-hex crow-flies distance
-  quantiles via the 024b store (027), the subbasin connectivity matrix
-  from the 024c store (028), beaching maps (029) and survival occupancy
+  parquet-only consumers (no Dask cluster): hex relative-density maps —
+  share of particle-time and, per km² of hex water area, dilution
+  (025, 026b) or mean particle density of the released particle-time (026, 026a), one
+  release season per run with the `release_years` (2016–2024) pooled, from the 024
+  counts (unweighted) or 024f (survival-weighted, via the `member`
+  parameter) store (025), the same at cumulative elapsed-time horizons via
+  the `age_bin` axis plus the median particle age per hex and the water area
+  holding 90 % of the cloud (026), split per origin subbasin (026a) and per origin subbasin ×
+  release year (026b), per-source-hex crow-flies distance
+  quantiles via the 024b store (027), the subbasin connectivity views from
+  the 024c (unweighted) or 024g (survival-weighted, via the `member`
+  parameter) stores — raw matrix, row-normalised connectivity (share of the
+  origin's particle-time spent in each target) per age horizon, and
+  interannual range, with CSV exports (028), beaching maps
+  (where beached beside beached % by release hex) and the
+  afloat-by-origin-subbasin table (029) and survival occupancy
   heatmaps (030) for one 024e/024f member, and the rate-model sweep
   across members (031).
+- `notebooks/034_*` — bed-friction comparison: `bottom` against
+  `bottom_ub49` on the releases both hold, one season of the
+  `release_years` pooled, area holding 90 % of particle-time per horizon
+  (pooled and per year) plus a map pair, from the 024 counts store, and
+  beached % per horizon from the two production 024e stores.
+- `notebooks/035_*` — beaching and area time series: beached % (029's
+  curve CSV per regime), the area holding 90 % of particle-time and its
+  square root against age / cumulative horizon, one line per regime with
+  the interannual band, read from 026's area CSVs and 029's beached-curve
+  CSVs (so after 026 and 029).
+- `notebooks/036_*` — seeding map: the release cells by HELCOM subbasin
+  (the 024a key's assignment) and the land-seeded share per cell, read
+  from `land_seed` of one regime-year of trajectory zarrs.
+- `notebooks/037_*` — median-age grid: median particle age per hex,
+  columns with | without beaching, one row per regime, or with beaching
+  only as one row of regimes (at most two per figure), read from 026's
+  median-age GeoJSONs (so after 026).
+- `notebooks/038_*` — connectivity-matrix grid: one figure, columns
+  regimes (default surface_stokes | bottom_ub49) × with | without beaching
+  (`weighting`), rows age < 30 | < 180 d, read from 028's connectivity
+  share CSVs (so after 028).
+- `notebooks/039_*` — trajectory overview: tracks of matched release pairs
+  (same date and release cell, real drifters in both) of two regimes
+  overlaid on one map, each cut at a beaching time sampled from the 024e
+  production rate model (rebuilt per track from the 024d sidecar), uncut
+  tracks to 180 d; from the trajectory zarrs; 600 dpi.
+- `notebooks/040_*` — chain grid: mean particle density at 180 d along the
+  model-choice chains, two figures (bottom → bed friction → bed friction
+  with beaching; surface + Stokes drift without → with beaching), read from 026's
+  per-horizon GeoJSONs (so after 026).
+- `notebooks/041_*` — beaching time series and tracks: per drifter,
+  hourly distance to land, onshore Stokes, trap factor, beaching time scale `τ` and
+  surviving weight `W` over 180 d, plus a map of the tracks tinted by `W`
+  class on the shore-class coastline; four author-picked drifters
+  (`cases`: one event, partial steps, no beaching on steep shore
+  `surface_stokes`; one `bottom_ub49`), from the 024d sidecars with 024e's
+  rate model, validated against 024e per release date.
 
 ## Data access
 
@@ -148,7 +215,9 @@ plain clone. Top-level layout (`<source>_<dataset>`):
 geojson baked by 000), `bsh_hbmnoku_static/` (BSH static grids
 including H0 in `static_file_{fine,coarse}/` plus the wet-cell
 coastline geojsons), `bsh_hbmnoku_demo/` (one-day BSH HBMnoku c/h/t/z
-demo subset), and `cmems_stokes_sample/` (one-day Stokes drift) — all
+demo subset), `cmems_stokes_sample/` (one-day Stokes drift), and
+`shoreclass_bsh_coastline/` (per-sub-segment `flat_fraction` of the BSH
+coastline, consumed by 024d) — all
 under the attributions listed in `ATTRIBUTION.md`.
 
 `scripts/obtain/*.sh` is the canonical recipe for each input from
@@ -172,7 +241,38 @@ the repo directory.
   existing `notebooks/002_download_stokes.py` for bulk pulls) with
   minimal arguments.
 
+## Manuscript
+
+The paper lives in `./paper/`, a submodule backed by the Overleaf
+project at <https://git.overleaf.com/6a7b133843b2b231750cbbd0>. Access
+needs the authors' Overleaf credentials, so `.gitmodules` marks it
+`update = none` and ordinary clones skip it; authors opt in with
+`git submodule update --init --checkout paper`.
+
+**Humans write the prose; agents supply the facts.** An agent's job in
+`paper/` is to keep the factual scaffolding true to the code — run
+parameters, dataset provenance, method settings, counts, figure
+inventory — expressed as terse keyword material a human then turns into
+sentences. Do not draft narrative paragraphs, argue results, or write an
+abstract, and never leave prose that asserts a number the pipeline has
+not produced. Every fact carries a pointer to where it came from
+(notebook, docs page, or job script) so the human writing around it can
+check it.
+
+**Pushing to `paper/` publishes to Overleaf**, where co-authors see the
+change immediately. Commit inside the submodule only when asked, and
+push only when explicitly told to.
+
 ## Conventions
+
+### Terminology
+
+- **beaching** (beached, beaching model): never "stranding".
+- **connectivity matrix**: the row-normalised origin→target share of
+  particle-time (028, 038). Never "emission fraction", "emission grid" or
+  "transition matrix".
+- **mean particle density** (km⁻²): the 026/026a/034/040 map quantity
+  (code: `dilution`). Never "occupancy" in figures or prose.
 
 ### Code
 
@@ -232,14 +332,13 @@ parameters cell, not the filename.
 `../output/...`) resolve against the notebook's directory.
 
 **Format.** New notebooks use `py:percent,md,ipynb` with the `.py` as the
-source of truth (edit the `.py`, then `jupytext --sync`); legacy `02x`
-notebooks predate this and stay `md,ipynb` (no `.py`) until otherwise
-touched. Commit **every** paired form — for new notebooks that's `.py`,
+source of truth (edit the `.py`, then `jupytext --sync`). The notebooks
+that predate this and still have no `.py` twin are `000`, `020`,
+`021`, `022` and `023`; they stay `md,ipynb` until
+otherwise touched. Commit **every** paired form — for new notebooks that's `.py`,
 `.md`, and the code-only `.ipynb`; never commit executed notebooks into
 `notebooks/` (full sync/strip/execute workflow in the jupytext skill
 linked above).
-- Run papermill with `--cwd notebooks/` so in-notebook relative paths
-  (`../data/…`, `../output/…`) resolve against `notebooks/`.
 - Markdown cells for narrative; clean code cells for execution.
 - Well-scoped cells — don't mix imports, parameters, and calculations.
 - Every notebook must have one early parameters cell tagged `"parameters"`
@@ -282,6 +381,10 @@ kwargs that override defaults until a real need shows up.** Concretely:
   Natural Earth or OSM tiles when a basemap is needed.
 - Prefer xarray's built-in plotting (`.plot`, `.plot.line`, `.plot.scatter`,
   faceting via `col=` / `row=` / `hue=`) over raw matplotlib.
+
+One standing exception: the `025`–`041` figure notebooks save print-ready
+figures at a fixed 180 mm page width and 300 dpi (039 at 600 dpi), because
+those PNGs *are* the manuscript figures — see [docs/visualisations.md](docs/visualisations.md).
 
 When a default genuinely doesn't read, prefer reshaping the data
 (faceting, hue) before reaching for explicit styling. If you do override

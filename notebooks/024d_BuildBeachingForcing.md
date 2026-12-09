@@ -27,12 +27,15 @@ a different `hex_radius` needs the sidecar rebuilt — at
 |---|---|---|
 | `w_on` | float16 | onshore Stokes (m/s), 0 outside the sampled band |
 | `dist` | uint8 | distance to BSH land in 25 m steps, 255 = beyond `band_max_m` / no position |
-| `hex` | int32 | `024a` hex id of the position, everywhere; -1 = no position |
-| `flat` | bool | nearest land is fronted by a tidal flat |
+| `hex` | int32 | `024a` hex id of the position (`hp.label`, as 024), everywhere; -1 = no position |
+| `ff` | uint8 | flat fraction (%) of the nearest coastal land cell, in band |
 | `disp` | uint8 | crow-flies displacement from release (km), 255 = saturated |
 
+The `obs` axis is the half-open `[0, window_days*24)` in hours; at the
+default `window_days = 220` that is the whole Parcels simulation.
+
 Every one of these is **parameter-free with respect to the rate model**:
-`τ`, the functional form of `s(w)`, the band width, the viability window,
+`τ`, the functional form of `s(w)`, the band width, the reduction window,
 the trap weights and the age binning are all reductions over these arrays,
 which is what makes a rate-model sweep a seconds-per-zarr numpy pass
 instead of a re-read of the trajectories and the raw wave field.
@@ -42,13 +45,18 @@ instead of a re-read of the trajectories and the raw wave field.
 - **distance to shore** — a rasterised distance-to-coast field built from
   the **BSH H0 land-sea mask** (finite `H0` = water, NaN = land, `H0 ≤ 0`
   = tidal flat), fine-over-coarse, in EPSG:3035. This is the mask the
-  particles were advected on; the coastline geojson polygons miss a large
-  fraction of genuine water positions and are not used here.
-- **shore type** — the nearest land cell fronted by a tidal-flat
-  (`H0 ≤ 0`) cell reads as `flat`, else `wall`. Carried as the seam for a
-  real substrate classification; the BSH tidal-flat flag is not itself a
-  retentiveness proxy for Baltic shores (the basin is tide-free and the
-  flag fires only in the German Bight).
+  particles were advected on, sampled cell by cell, so no polygon geometry
+  (and no polygon-to-raster step) sits between the model grid and the
+  raster.
+- **shore type** — the **flat fraction** `ff` of the nearest coastal land
+  cell, in percent: the seg-length-weighted share of classified shoreline
+  within that cell that is low/flat (sandy, marshy, unconsolidated) rather
+  than a hard wall. It comes from the shoreline-class table
+  `shoreclass_bsh_coastline/bsh_coastline_k2_flatfraction.parquet` in the
+  data twin (sub-segment midpoints in EPSG:3035, the raster's own CRS);
+  sub-segments with no class attribution count as 0.5, so an unclassified
+  coast sits halfway between the two trap weights rather than being pushed
+  to either.
 - **onshore wave forcing** — the onshore component of the raw
   `baltic_highres` Stokes drift (`VSDX/VSDY`), i.e. the cross-shore
   transport the `surface_stokes` runs masked at blocked faces, sampled
@@ -56,14 +64,18 @@ instead of a re-read of the trajectories and the raw wave field.
   `band_max_m` of land (elsewhere it is exactly 0 and no rate model can
   use it).
 
-**Land-seeded particles are dropped** (zero first-step displacement),
-exactly as `024`/`024b` do, and the sidecar's `trajectory` coordinate
+**Land-seeded particles are dropped** (010's `land_seed`: released in a land
+cell of the 005 land set), exactly as `024`/`024b` do, and the sidecar's `trajectory` coordinate
 records which source trajectories survived. The key file from
 `024a_BuildHexKey.md` is a hard prerequisite — its sidecar carries the
-`HexProj` used to label hexes.
+`HexProj` used to label hexes. `hex` is `hp.label` at the exact float64
+particle position, the same labelling 024 applies, so the sidecar products
+(024e/f/g) and the counts store bin every sample into the same hex.
 
 ```python
+import hashlib
 import json
+import os
 import re
 import subprocess
 import time
@@ -80,12 +92,10 @@ from hextraj import HexProj
 ```
 
 ```python
-# Pattern: Fucus_BSH_YYYYMMDDTHHMMSS_{regime}_dt{N}min_seed{S}.
-# `surface_stokes` must precede `surface` so the alternation matches the
-# longer form first.
-_ZARR_STEM_RE = re.compile(
-    r"^Fucus_BSH_(\d{8}T\d{6})_(surface_stokes|surface|bottom)_dt(\d+)min_seed\d+$"
-)
+# Pattern: Fucus_BSH_YYYYMMDDTHHMMSS_{regime}_dt{N}min_seed{S}. The regime
+# is any word (`surface_stokes`, `bottom_ub49`, ...): the `_dt<N>min_seed<S>`
+# tail anchors where it ends, and the caller checks it against `regime`.
+_ZARR_STEM_RE = re.compile(r"^Fucus_BSH_(\d{8}T\d{6})_(\w+)_dt(\d+)min_seed\d+$")
 
 
 def parse_zarr_stem(path):
@@ -106,9 +116,13 @@ def parse_zarr_stem(path):
 data_root = "../data"
 output_root = "../output"
 
-# One (regime, release_year) per run. surface_stokes is the baseline — the
-# beaching driver is the wave field those runs actually felt; surface/bottom
-# are sensitivity variants (Stokes was not in their drift).
+# Shoreline-class table (sub-segment midpoints in EPSG:3035 with a flat
+# fraction each). "" = the data twin's copy under `data_root`.
+shoreclass_path = ""
+
+# One (regime, release_year) per run: surface_stokes, bottom or bottom_ub49.
+# Every regime beaches under the same criterion — the surface onshore Stokes
+# at the drifter position, inside the near-shore band (docs/beaching.md).
 regime = "surface_stokes"
 release_year = 2019
 
@@ -124,10 +138,11 @@ hex_radius = 6000
 # dist reads 255.
 band_max_m = 5000.0
 
-# Hours cached per trajectory, as 0..window_days*24 inclusive. 120 d covers
-# the longest downstream horizon; shorter viability windows are a slice of
+# Hours cached per trajectory, as the half-open [0, window_days*24) in hours
+# — the same convention the reducers slice with. 220 d is the full Parcels
+# simulation (obs=5280 at dt60min); shorter reduction windows are a slice of
 # the `obs` axis in the reducers.
-window_days = 120
+window_days = 220
 
 # Zarr output cadence (hours). The trajectory zarrs are dt60min.
 output_dt_hours = 1
@@ -144,6 +159,10 @@ stokes_fill_max_cells = 32
 overwrite = False
 # Stop after this many zarrs of the partition (0 = all); a test knob.
 max_zarrs = 0
+# Build exactly this one trajectory zarr (its stem, no ".zarr"); "" = the
+# whole (regime, release_year[, release_month]) partition. One sidecar per
+# papermill run is how the SLURM job fans 292 zarrs over 292 srun steps.
+only_stem = ""
 ```
 
 # Derived layout / key + projection
@@ -151,6 +170,14 @@ max_zarrs = 0
 ```python
 data_root = Path(data_root)
 output_root = Path(output_root)
+shoreclass_path = Path(
+    shoreclass_path
+    or data_root / "shoreclass_bsh_coastline/bsh_coastline_k2_flatfraction.parquet"
+)
+if not shoreclass_path.exists():
+    raise FileNotFoundError(f"shoreline-class table missing: {shoreclass_path}")
+shoreclass_sha256 = hashlib.sha256(shoreclass_path.read_bytes()).hexdigest()
+print(f"shoreclass: {shoreclass_path} sha256={shoreclass_sha256[:12]}…")
 
 key_path = output_root / "HexAggregates" / f"HexAgg_key_r{hex_radius}m.parquet"
 meta_path = key_path.with_suffix(".json")
@@ -170,7 +197,10 @@ print(f"sidecars → {forcing_root}")
 
 stokes_dir = output_root / "stokes" / "baltic_highres" / str(release_year)
 
-nobs = window_days * 24 + 1
+# Half-open [0, window_days*24): an inclusive end hour would add a column no
+# source zarr has (obs = 5280 = 220*24) and open a one-hour trailing age bin
+# in every reducer that bins `obs`.
+nobs = window_days * 24
 try:
     git_sha = subprocess.run(
         ["git", "rev-parse", "--short", "HEAD"],
@@ -178,26 +208,38 @@ try:
     ).stdout.strip()
 except Exception:
     git_sha = "unknown"
-print(f"nobs={nobs} (hourly), git_sha={git_sha}")
+# Which allocation and which step wrote this sidecar. Empty outside SLURM, so
+# a laptop rebuild is distinguishable from a cluster one without a lookup.
+slurm_job_id = os.environ.get("SLURM_JOB_ID", "")
+slurm_step_id = os.environ.get("SLURM_STEP_ID", "")
+print(f"nobs={nobs} (hourly), git_sha={git_sha}, "
+      f"slurm={slurm_job_id or '-'}.{slurm_step_id or '-'}")
 ```
 
 # Beaching geometry raster
 
 Build the near-shore geometry field once: a regular EPSG:3035 raster
 carrying, per cell, the distance to the nearest BSH land cell, the seaward
-unit normal `n_out` (∇distance, rotated into geographic east/north), the
-shore type, and the `024a` hex id of the cell centre (so per-position hex
-labels are a lookup, not a per-point projection). Particle positions are
-sampled against it by nearest cell.
+unit normal `n_out` (∇distance, rotated into geographic east/north) and the
+shore type. Particle positions are sampled against it by nearest cell. Hex
+ids are not on the raster: snapping to a 500 m cell centre moves a position
+by up to 354 m and flips ~2 % of samples into a neighbouring hex, so `hex`
+is labelled at the exact position instead.
 
 ```python
 def _h0_nearest_sampler(h0):
-    """Nearest-cell H0 lookup for a regular BSH grid; NaN outside the grid."""
+    """Nearest-cell H0 lookup for a regular BSH grid; NaN outside the grid.
+
+    The step is the mean spacing, not ``lon[1] - lon[0]``: the static
+    coordinates are stored rounded to 1e-4°, so the first difference is off
+    by up to 1e-4° per cell and the index drifts by up to 1.5 fine cells
+    across the grid (docs/hexbinning_and_connectivity.md, source data).
+    """
     lon = h0.lon.values
     lat = h0.lat.values
     values = h0.H0.values
-    lon0, dlon = lon[0], lon[1] - lon[0]
-    lat0, dlat = lat[0], lat[1] - lat[0]  # dlat < 0 (descending)
+    lon0, dlon = lon[0], (lon[-1] - lon[0]) / (len(lon) - 1)
+    lat0, dlat = lat[0], (lat[-1] - lat[0]) / (len(lat) - 1)  # dlat < 0 (descending)
 
     def sample(lon_q, lat_q):
         i = np.round((lon_q - lon0) / dlon).astype(np.int64)
@@ -210,13 +252,23 @@ def _h0_nearest_sampler(h0):
     return sample
 
 
-def build_beaching_raster(data_root, dx_m, hp):
-    """Distance-to-coast field + seaward normal + shore type + hex id on a
-    3035 raster.
+def _grid_extent(coord):
+    """Outer cell edges (low, high) of a regular BSH axis from its stored
+    centres: a linear fit, the same as 004 and 024a use, so the fine/coarse
+    switch sits on the fine nest's outer cell edge (the coastline merge's
+    `fine_bbox`), not half a cell inside it at the outermost centres."""
+    step, first = np.polyfit(np.arange(coord.size), coord, 1)
+    edges = first + step * np.array([-0.5, coord.size - 0.5])
+    return float(edges.min()), float(edges.max())
 
-    Water = finite H0 (fine grid over coarse), land = NaN, tidal flat =
-    finite H0 ≤ 0. Returns a dict with the raster arrays and the affine
-    parameters + a lon/lat→(row, col) mapper for sampling.
+
+def build_beaching_raster(data_root, dx_m, shoreclass_path):
+    """Distance-to-coast field + seaward normal + flat fraction on a 3035
+    raster.
+
+    Water = finite H0 (fine grid over coarse), land = NaN. Returns a dict
+    with the raster arrays and the affine parameters + a lon/lat→(row, col)
+    mapper for sampling.
     """
     h0_fine = xr.open_dataset(
         data_root / "bsh_hbmnoku_static/static_file_fine/H0_file_fine.nc"
@@ -226,10 +278,7 @@ def build_beaching_raster(data_root, dx_m, hp):
     )
     sample_fine = _h0_nearest_sampler(h0_fine)
     sample_coarse = _h0_nearest_sampler(h0_coarse)
-    fine_bbox = (
-        float(h0_fine.lon.min()), float(h0_fine.lon.max()),
-        float(h0_fine.lat.min()), float(h0_fine.lat.max()),
-    )
+    fine_bbox = (*_grid_extent(h0_fine.lon.values), *_grid_extent(h0_fine.lat.values))
 
     to_3035 = Transformer.from_crs(4326, 3035, always_xy=True)
     from_3035 = Transformer.from_crs(3035, 4326, always_xy=True)
@@ -255,13 +304,46 @@ def build_beaching_raster(data_root, dx_m, hp):
     h0r = h0r.reshape(nrow, ncol)
 
     water = np.isfinite(h0r)
-    flat = water & (h0r <= 0)
 
     dist_cells, (jy, jx) = ndimage.distance_transform_edt(water, return_indices=True)
     dist_m = (dist_cells * dx_m).astype("float32")
-    # shore type: nearest land cell adjacent to any tidal-flat cell → flat.
-    flat_fronted_land = (~water) & ndimage.binary_dilation(flat)
-    nearest_flat = flat_fronted_land[jy, jx]
+
+    # Flat fraction per cell, from the shoreline-class sub-segment midpoints.
+    # The table is already in EPSG:3035 — the raster's own CRS — so snapping
+    # is the same affine the sampler uses, no reprojection.
+    sc = pd.read_parquet(shoreclass_path)
+    ff_pt = sc["flat_fraction"].to_numpy("float64")
+    # Unattributed shoreline sits halfway between the two trap weights.
+    ff_pt = np.where(np.isfinite(ff_pt), ff_pt, 0.5)
+    wt = sc["seg_len_m"].to_numpy("float64")
+    sc_col = np.round((sc["x_3035"].to_numpy("float64") - xmin) / dx_m)
+    sc_row = np.round((ymax - sc["y_3035"].to_numpy("float64")) / dx_m)
+    keep = (sc_col >= 0) & (sc_col < ncol) & (sc_row >= 0) & (sc_row < nrow)
+    keep &= np.isfinite(wt) & (wt > 0)
+    idx = (sc_row[keep].astype(np.int64) * ncol + sc_col[keep].astype(np.int64))
+    num = np.bincount(idx, weights=ff_pt[keep] * wt[keep], minlength=nrow * ncol)
+    den = np.bincount(idx, weights=wt[keep], minlength=nrow * ncol)
+    ff_direct = np.divide(num, den, out=np.zeros_like(num), where=den > 0)
+    ff_direct = ff_direct.reshape(nrow, ncol)
+    has_ff = (den > 0).reshape(nrow, ncol)
+    if not has_ff.any():
+        raise ValueError(f"no shoreline-class midpoint falls on the raster: "
+                         f"{shoreclass_path}")
+    # Cells the table does not reach inherit from the nearest cell that does,
+    # so every land cell carries a value; per position we then read the flat
+    # fraction of its nearest land cell (`jy, jx` from the distance EDT).
+    _, (fy, fx) = ndimage.distance_transform_edt(~has_ff, return_indices=True)
+    ff_cell = ff_direct[fy, fx]
+    nearest_ff = np.rint(100.0 * ff_cell[jy, jx]).astype("uint8")
+
+    # Coverage: how much of the coastal land the table attributes directly.
+    coastal_land = (~water) & ndimage.binary_dilation(water)
+    ff_direct_share = float((has_ff & coastal_land).sum()) / max(
+        int(coastal_land.sum()), 1
+    )
+    band_cells = water & (dist_m < band_max_m)
+    ff_band_mean = float(nearest_ff[band_cells].mean()) if band_cells.any() else np.nan
+    n_baltic = int(sc["in_baltic"].sum()) if "in_baltic" in sc else -1
 
     # Seaward normal = ∇distance (distance grows into open water), in the
     # projected (3035) plane: +col = +easting, row increases southward.
@@ -292,13 +374,6 @@ def build_beaching_raster(data_root, dx_m, hp):
         n_out_x = np.where(mag > 0, n_east / mag, 0.0).astype("float32")
         n_out_y = np.where(mag > 0, n_north / mag, 0.0).astype("float32")
 
-    # Hex id of every cell centre (labelled once; per-position hex is then a
-    # lookup, not a per-point projection).
-    hex_id = np.full(lon_g.shape, -1, dtype=np.int64)
-    good = np.isfinite(lon_g) & np.isfinite(lat_g)
-    hex_id[good] = hp.label(lon_g[good], lat_g[good])
-    hex_id = hex_id.reshape(nrow, ncol).astype(np.int32)
-
     def to_rowcol(lon_q, lat_q):
         x, y = to_3035.transform(lon_q, lat_q)
         col = np.round((x - xmin) / dx_m)
@@ -309,16 +384,25 @@ def build_beaching_raster(data_root, dx_m, hp):
         return row, col, ok
 
     return dict(
-        dist_m=dist_m, n_out_x=n_out_x, n_out_y=n_out_y, nearest_flat=nearest_flat,
-        hex_id=hex_id, to_rowcol=to_rowcol, water_cells=int(water.sum()),
-        flat_cells=int(flat.sum()), shape=(nrow, ncol),
+        dist_m=dist_m, n_out_x=n_out_x, n_out_y=n_out_y, nearest_ff=nearest_ff,
+        to_rowcol=to_rowcol, water_cells=int(water.sum()),
+        shape=(nrow, ncol), n_shoreclass=int(len(sc)), n_snapped=int(keep.sum()),
+        ff_cells=int(has_ff.sum()), coastal_land_cells=int(coastal_land.sum()),
+        ff_direct_share=ff_direct_share, ff_band_mean=ff_band_mean,
+        n_baltic=n_baltic,
     )
 
 
 t0 = time.time()
-rast = build_beaching_raster(data_root, raster_dx_m, hp)
+rast = build_beaching_raster(data_root, raster_dx_m, shoreclass_path)
 print(f"raster {rast['shape']} water={rast['water_cells']:,} "
-      f"flat={rast['flat_cells']:,} in {time.time() - t0:.1f}s")
+      f"in {time.time() - t0:.1f}s")
+print(f"flat fraction: {rast['n_snapped']:,} of {rast['n_shoreclass']:,} "
+      f"sub-segments snapped ({rast['n_baltic']:,} flagged in_baltic) onto "
+      f"{rast['ff_cells']:,} cells; {100 * rast['ff_direct_share']:.1f}% of the "
+      f"{rast['coastal_land_cells']:,} coastal land cells carry a direct value, "
+      f"the rest inherit from the nearest that does; mean ff over the "
+      f"{band_max_m:g} m band = {rast['ff_band_mean']:.1f}%")
 ```
 
 # Onshore Stokes sampler (land-extrapolated)
@@ -328,7 +412,7 @@ caching one day-file at a time.
 
 **The WAM grid does not cover the BSH water mask**, and a bare nearest-cell
 lookup returns NaN→0 there — which for beaching means *rate zero*, i.e. a
-coastline that cannot strand under any rate model. That is a structural
+coastline nothing can beach on under any rate model. That is a structural
 bias, not a parameter choice: ~20 % (coarse) / ~34 % (fine) of near-shore
 BSH water cells inside the WAM bbox sit on WAM **static land**, and WAM's
 bbox (lon ≥ 9.01°E) excludes the German Bight strip entirely. So the field
@@ -368,8 +452,8 @@ def bsh_water_on_grid(data_root, lon, lat):
     sample_coarse = _h0_nearest_sampler(h0_coarse)
     lon2, lat2 = np.meshgrid(lon, lat)
     dlon, dlat = lon[1] - lon[0], lat[1] - lat[0]
-    lon_lo, lon_hi = float(h0_fine.lon.min()), float(h0_fine.lon.max())
-    lat_lo, lat_hi = float(h0_fine.lat.min()), float(h0_fine.lat.max())
+    lon_lo, lon_hi = _grid_extent(h0_fine.lon.values)
+    lat_lo, lat_hi = _grid_extent(h0_fine.lat.values)
 
     water = np.zeros(lon2.shape, dtype=bool)
     for ox in (-0.5, 0.0, 0.5):
@@ -549,6 +633,9 @@ dominate it, and well inside the error the 1.6 km WAM grid already carries.
 ```python
 _DIST_STEP_M = 25.0
 _TRAJ_BLOCK = 10000
+# How `hex` is labelled; recorded on the sidecar and checked by
+# `sidecar_is_current`, so sidecars labelled any other way rebuild.
+hex_labelling = "position"
 
 
 def build_one_zarr(path, release_time, rast, stokes):
@@ -556,24 +643,38 @@ def build_one_zarr(path, release_time, rast, stokes):
     ds = xr.open_zarr(path)
     n_traj_source = ds.sizes["trajectory"]
     n_obs_source = min(ds.sizes["obs"], nobs)
-    lon = ds.lon.isel(obs=slice(0, n_obs_source)).values.astype("float32")
-    lat = ds.lat.isel(obs=slice(0, n_obs_source)).values.astype("float32")
 
-    # Land-seeded = zero first-step displacement (as 024/024b). They sit
-    # motionless on BSH land at distance 0, read as in-band every hour, and
-    # dominate both the Stokes cost and the extrapolation diagnostics.
-    real = (
-        np.isfinite(lon[:, 0])
-        & ~((lon[:, 1] - lon[:, 0] == 0) & (lat[:, 1] - lat[:, 0] == 0))
-    )
+    # Land-seeded = released in a land cell of the 005 land set (010's
+    # `land_seed`, as 024/024b). They sit on BSH land at distance 0, read as
+    # in-band every hour, and dominate both the Stokes cost and the
+    # extrapolation diagnostics.
+    real = ds.land_seed.values == 0
     traj_index = np.flatnonzero(real).astype("int32")
     n_real = traj_index.size
-    lon = lon[real]
-    lat = lat[real]
+
+    # Stream the real drifters in source-trajectory blocks: label `hex` on the
+    # float64 positions (bit-identical to 024's `hp.label`), then keep float32
+    # copies for the raster and Stokes sampling below.
+    lon = np.empty((n_real, n_obs_source), dtype="float32")
+    lat = np.empty((n_real, n_obs_source), dtype="float32")
+    hex_at = np.full((n_real, nobs), -1, dtype="int32")
+    dest = 0
+    for b0 in range(0, n_traj_source, _TRAJ_BLOCK):
+        keep = real[b0:b0 + _TRAJ_BLOCK]
+        blk = ds[["lon", "lat"]].isel(
+            trajectory=slice(b0, b0 + _TRAJ_BLOCK), obs=slice(0, n_obs_source)
+        )
+        lo = blk.lon.values[keep]
+        la = blk.lat.values[keep]
+        sl = slice(dest, dest + lo.shape[0])
+        hex_at[sl, :n_obs_source] = hp.label(lo.ravel(), la.ravel()).reshape(lo.shape)
+        lon[sl] = lo
+        lat[sl] = la
+        dest = sl.stop
+    assert np.isfinite(lon[:, 0]).all() and np.isfinite(lat[:, 0]).all(), path
 
     dist = np.full((n_real, nobs), 255, dtype="uint8")
-    hex_at = np.full((n_real, nobs), -1, dtype="int32")
-    flat_at = np.zeros((n_real, nobs), dtype=bool)
+    ff_at = np.zeros((n_real, nobs), dtype="uint8")
     disp = np.full((n_real, nobs), 255, dtype="uint8")
     w_on = np.zeros((n_real, nobs), dtype="float16")
     in_band = np.zeros((n_real, nobs), dtype=bool)
@@ -592,10 +693,9 @@ def build_one_zarr(path, release_time, rast, stokes):
         in_band[sl, :n_obs_source] = band
         d_idx = np.minimum(d_m / _DIST_STEP_M, 254.0).astype("uint8")
         dist[sl, :n_obs_source] = np.where(band, d_idx, 255)
-        hex_at[sl, :n_obs_source] = np.where(
-            ok, rast["hex_id"][row, col].reshape(shape), -1
+        ff_at[sl, :n_obs_source] = np.where(
+            band, rast["nearest_ff"][row, col].reshape(shape), 0
         )
-        flat_at[sl, :n_obs_source] = rast["nearest_flat"][row, col].reshape(shape) & ok
         n_out_x[sl] = np.where(band, rast["n_out_x"][row, col].reshape(shape), 0.0)
         n_out_y[sl] = np.where(band, rast["n_out_y"][row, col].reshape(shape), 0.0)
         # Equirectangular crow-flies displacement from the release position.
@@ -618,9 +718,7 @@ def build_one_zarr(path, release_time, rast, stokes):
             lon[m, h], lat[m, h], release_hours[h], n_out_x[m, h], n_out_y[m, h]
         )
 
-    release_hex = np.full(n_real, -1, dtype="int32")
-    good0 = np.isfinite(lon[:, 0]) & np.isfinite(lat[:, 0])
-    release_hex[good0] = hp.label(lon[good0, 0], lat[good0, 0]).astype("int32")
+    release_hex = hex_at[:, 0]
 
     out = xr.Dataset(
         {
@@ -632,9 +730,11 @@ def build_one_zarr(path, release_time, rast, stokes):
                       "comment": "255 = beyond band_max_m or no position"}),
             "hex": (("trajectory", "obs"), hex_at,
                     {"long_name": "024a hex id of the position",
-                     "comment": "-1 = no position or outside the raster"}),
-            "flat": (("trajectory", "obs"), flat_at,
-                     {"long_name": "nearest land is tidal-flat-fronted"}),
+                     "comment": "hp.label at the exact position; -1 = no position"}),
+            "ff": (("trajectory", "obs"), ff_at,
+                   {"long_name": "flat fraction of the nearest coastal land cell",
+                    "units": "percent",
+                    "comment": "0 outside the band; unattributed shoreline counts 50"}),
             "disp": (("trajectory", "obs"), disp,
                      {"long_name": "crow-flies displacement from release",
                       "units": "km", "comment": "255 = saturated or no position"}),
@@ -654,11 +754,15 @@ def build_one_zarr(path, release_time, rast, stokes):
             "window_days": int(window_days),
             "raster_dx_m": float(raster_dx_m),
             "stokes_fill_max_cells": int(stokes_fill_max_cells),
+            "shoreclass_sha256": shoreclass_sha256,
             "hex_radius": int(hex_radius),
+            "hex_labelling": hex_labelling,
             "n_traj_source": int(n_traj_source),
             "n_obs_source": int(n_obs_source),
             "builder": "024d_BuildBeachingForcing",
             "git_sha": git_sha,
+            "slurm_job_id": slurm_job_id,
+            "slurm_step_id": slurm_step_id,
         },
     )
     # Every array gets Zstd explicitly — xarray would otherwise fall back to
@@ -699,8 +803,10 @@ def sidecar_is_current(target):
             ("band_max_m", float(band_max_m)),
             ("window_days", int(window_days)),
             ("hex_radius", int(hex_radius)),
+            ("hex_labelling", hex_labelling),
             ("raster_dx_m", float(raster_dx_m)),
             ("stokes_fill_max_cells", int(stokes_fill_max_cells)),
+            ("shoreclass_sha256", shoreclass_sha256),
         )
     )
 ```
@@ -714,14 +820,17 @@ for p, ts, fn_regime, dt_min in parsed:
     assert ts.year == release_year, (ts, release_year, p)
     assert fn_regime == regime, (fn_regime, regime, p)
     assert dt_min == output_dt_hours * 60, (dt_min, output_dt_hours, p)
-if release_month:
+if only_stem:
+    parsed = [x for x in parsed if x[0].stem == only_stem]
+elif release_month:
     parsed = [x for x in parsed if x[1].month == release_month]
 if not parsed:
     raise FileNotFoundError(
         f"no zarrs at {output_root}/Trajectories/{regime}/{release_year}/"
-        + (f" for month {release_month}" if release_month else "")
+        + (f" named {only_stem}" if only_stem
+           else f" for month {release_month}" if release_month else "")
     )
-if max_zarrs:
+if max_zarrs and not only_stem:
     parsed = parsed[:max_zarrs]
 release_doys = sorted({int(ts.dayofyear) for _, ts, _, _ in parsed})
 print(f"{len(parsed)} zarrs, release_doys "
@@ -759,7 +868,8 @@ for p, ts, _, _ in parsed:
 
 ```python
 print(f"regime={regime}, release_year={release_year}"
-      + (f", month={release_month}" if release_month else "")
+      + (f", stem={only_stem}" if only_stem
+         else f", month={release_month}" if release_month else "")
       + f", hex_radius={hex_radius} m")
 print(f"  band_max_m={band_max_m:g}, window_days={window_days} (nobs={nobs}), "
       f"raster_dx_m={raster_dx_m:g}, stokes_fill_max_cells={stokes_fill_max_cells}")
