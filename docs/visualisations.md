@@ -573,9 +573,7 @@ pass 25, the surface ones 0. Per panel, `zoom_extent`:
 
 The run prints each panel's extent. The printed weight outside the map is measured against the shared extent; a zoomed panel can only crop below-floor hexes, so its crop is at most the printed below-floor share. Each panel then has its own scale, so
 `scale_bar` adds an `AnchoredSizeBar`, 100 km (50 km on panels under 400 km
-wide; its length true at the bar's latitude), in the emptier lower corner: of the two corner boxes (35 % × 12 % of
-the panel), the one with less drawn-hex area plus coast and border length
-(buffered by 1 % of the panel width). Overrides: `frameon=False` (the default
+wide; its length true at the bar's latitude), once the layout is final, on the clearest spot: of the four corners then the four edge midpoints, the first whose drawn bar + label box (padded 2 pt) covers the least hex area plus coast, border and origin-ring strokes (2 pt wide), the label above the bar on the top edge; a panel with no clear spot is printed. Overrides: `frameon=False` (the default
 white box hides hexes), label `size="small"` (a 45 mm panel).
 Considered whole touched subbasins (the union of every key subbasin holding a
 hex ≥ the floor); rejected, stray hexes (1–3 hexes, < 0.01 % of particle-time)

@@ -841,8 +841,8 @@ Panels share the extent of every other map, unless
 `overview_zoom_margin_km` > 0: then each panel is cropped to the bounding
 box of its hexes at or above `dilution_floor` and its origin ring, grown by
 that margin, padded to the shared extent's aspect (so the grid stays
-regular), shifted inside the shared extent, and gets a scale bar in its
-emptier lower corner.
+regular), shifted inside the shared extent, and gets a scale bar on its
+clearest spot (corners first, then edge midpoints).
 
 ```python
 # West → east, south → north: entrance, western Baltic, Baltic Proper, gulfs,
@@ -893,40 +893,67 @@ def zoom_extent(gdf, origin, margin_km):
     return (lon_c - half_w, lon_c + half_w, lat_c - half_h, lat_c + half_h)
 
 
-def scale_bar(ax, extent, gdf):
+# Scale-bar spots in order of preference: corners, then edge midpoints.
+SCALE_BAR_LOCS = [
+    "lower right", "lower left", "upper right", "upper left",
+    "lower center", "upper center", "center right", "center left",
+]
+
+
+def scale_bar(ax, gdf, origin):
     """A 100 km bar (50 km on panels under 400 km wide), its length in
-    degrees of longitude at the bar's own latitude (6 % of the panel height
-    above its bottom; the plot frame is scaled at mid-latitude), in the emptier lower
-    corner: the corner box (35 % × 12 % of the panel) holding less drawn-hex
-    area plus coast and border length (buffered by 1 % of the panel width);
-    lower right on a tie."""
-    lon_min, lon_max, lat_min, lat_max = extent
+    degrees of longitude at the latitude of its own box (the plot frame is
+    scaled at mid-latitude), on the clearest spot: of `SCALE_BAR_LOCS`, the
+    first whose drawn bar + label box (padded by 2 pt) covers the least ink,
+    i.e. area of drawn hexes plus coast, border and ``origin`` ring (name)
+    strokes taken as 2 pt wide; the label above the bar on the top edge.
+    Call once the layout is final (after ``fit_height``): the box is
+    measured in the drawn figure."""
+    lon_min, lon_max = ax.get_xlim()
+    lat_min, lat_max = ax.get_ylim()
     width_km = (lon_max - lon_min) * KM_PER_DEG_LAT * np.cos(np.radians(0.5 * (lat_min + lat_max)))
     length_km = 100 if width_km >= 400 else 50
-    bar_lat = lat_min + 0.06 * (lat_max - lat_min)
-    km_per_deg_lon = KM_PER_DEG_LAT * np.cos(np.radians(bar_lat))
-    corner_w, corner_h = 0.35 * (lon_max - lon_min), 0.12 * (lat_max - lat_min)
-    corners = {
-        "lower right": box(lon_max - corner_w, lat_min, lon_max, lat_min + corner_h),
-        "lower left": box(lon_min, lat_min, lon_min + corner_w, lat_min + corner_h),
-    }
     hexes = gdf.loc[gdf["dilution"].notna(), "geometry"].to_numpy()
-    lines = np.concatenate([coast.to_numpy(), basin_borders.to_numpy()])
-    line_width = 0.01 * (lon_max - lon_min)
+    lines = np.concatenate([
+        coast.to_numpy(), basin_borders.to_numpy(), origin_rings.loc[[origin]].to_numpy(),
+    ])
+    renderer = ax.figure.canvas.get_renderer()
+    to_data = ax.transData.inverted()
+    pad_px = 2 * ax.figure.dpi / 72
+    stroke = to_data.transform((pad_px, 0))[0] - to_data.transform((0, 0))[0]
 
-    def clutter(corner):
-        return (
-            shapely.area(shapely.intersection(hexes, corner)).sum()
-            + shapely.area(shapely.buffer(shapely.intersection(lines, corner), line_width)).sum()
+    def bar(loc, lat):
+        return AnchoredSizeBar(
+            ax.transData, length_km / (KM_PER_DEG_LAT * np.cos(np.radians(lat))),
+            f"{length_km} km", loc,
+            # Override: no frame (the default white box hides hexes) and small
+            # label text, sized to a 45 mm panel; on the top edge the label
+            # goes above the bar, so the bar does not merge with the frame.
+            frameon=False, fontproperties={"size": "small"},
+            label_top=loc.startswith("upper"),
         )
 
-    ax.add_artist(AnchoredSizeBar(
-        ax.transData, length_km / km_per_deg_lon, f"{length_km} km",
-        min(corners, key=lambda c: clutter(corners[c])),
-        # Override: no frame (the default white box hides hexes) and small
-        # label text, sized to a 45 mm panel.
-        frameon=False, fontproperties={"size": "small"},
-    ))
+    def footprint(artist):
+        ax.add_artist(artist)
+        extents = to_data.transform_bbox(artist.get_window_extent(renderer).padded(pad_px)).extents
+        artist.remove()
+        return box(*extents)
+
+    def placed(loc):
+        # Measure at mid-panel latitude, then rebuild at the box's own one.
+        lat = footprint(bar(loc, 0.5 * (lat_min + lat_max))).centroid.y
+        return bar(loc, lat), footprint(bar(loc, lat))
+
+    def ink(spot):
+        return (
+            shapely.area(shapely.intersection(hexes, spot)).sum()
+            + shapely.area(shapely.buffer(shapely.intersection(lines, spot), stroke)).sum()
+        )
+
+    candidates = [placed(loc) for loc in SCALE_BAR_LOCS]
+    artist, spot = min(candidates, key=lambda c: ink(c[1]))
+    ax.add_artist(artist)
+    return ink(spot)
 
 
 for h in overview_horizons_days:
@@ -952,10 +979,6 @@ for h in overview_horizons_days:
             gdfs[code], "dilution", ax, dilution_norm, cmap=dilution_cmap,
             origin=subbasin_id_to_name[code], extent=extents.get(code),
         )
-        if overview_zoom_margin_km > 0:
-            scale_bar(ax, extents[code] or (
-                domain_lon_min, domain_lon_max, domain_lat_min, domain_lat_max
-            ), gdfs[code])
         # Panel titles one step below the default size: at four maps per
         # 180 mm row the longest HELCOM names would run into the neighbours.
         ax.set_title(subbasin_id_to_name[code], fontsize="medium")
@@ -971,6 +994,12 @@ for h in overview_horizons_days:
         / f"OriginSubbasinOverview_{regime}_{season}_r{hex_radius}m_{member_tag}_T{h}d_dilution.png"
     )
     fit_height(fig, axes)
+    if overview_zoom_margin_km > 0:
+        for ax, code in zip(axes.flat, overview_codes):
+            covered = scale_bar(ax, gdfs[code], subbasin_id_to_name[code])
+            if covered > 0:
+                print(f"  {h} d {subbasin_id_to_name[code]}: no clear scale-bar spot, "
+                      f"least-covered one has {covered:.2e} deg² of ink")
     # Print-ready: full 180 mm page width at 300 dpi (see the parse cell).
     fig.savefig(fig_path, dpi=FIGURE_DPI)
     print(f"wrote {fig_path} ({fig.get_size_inches()[1] * 25.4:.1f} mm tall)")
