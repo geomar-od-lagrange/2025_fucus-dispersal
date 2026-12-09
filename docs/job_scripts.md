@@ -628,7 +628,7 @@ later.
 ## Rerunning the stores without new 010 runs
 
 `scripts/submit_land_seed_rerun.sh` queues the rebuild of
-[plans/drop_land_seeds.md](../plans/drop_land_seeds.md) on the trajectory
+[plans/done/drop_land_seeds.md](../plans/done/drop_land_seeds.md) on the trajectory
 zarrs already on disk, and exits:
 
 ```

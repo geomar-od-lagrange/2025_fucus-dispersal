@@ -1,3 +1,5 @@
+Implemented: see [hexbinning_and_connectivity.md](../../docs/hexbinning_and_connectivity.md) (real drifters only), [beaching.md](../../docs/beaching.md) (024d `hex_labelling = "position"`) and [job_scripts.md](../../docs/job_scripts.md) (the rerun chain).
+
 # Drop land seeds from every store; label sidecar hexes at the exact position
 
 Author ruling: land seeds (010's per-trajectory `land_seed`) must never enter a

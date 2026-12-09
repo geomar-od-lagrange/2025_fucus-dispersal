@@ -1,5 +1,5 @@
 #!/bin/bash
-# Queue the rerun that plans/drop_land_seeds.md calls for, as one SLURM
+# Queue the rerun that plans/done/drop_land_seeds.md calls for, as one SLURM
 # dependency graph, and exit. Nothing here waits or polls.
 #
 #   scripts/submit_land_seed_rerun.sh
