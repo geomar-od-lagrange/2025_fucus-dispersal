@@ -1,7 +1,9 @@
 # Figure review R2: author remarks on the R1 draft
 
+> Done. Current state: [docs/visualisations.md](../../docs/visualisations.md) (figure scales, coastline, borders, per-notebook rationale), [docs/beaching.md](../../docs/beaching.md), [docs/hexbinning_and_connectivity.md](../../docs/hexbinning_and_connectivity.md).
+
 Remarks (2026-10-27) on `paper/main.tex` at `3871373` (19 figures). Previous
-round: [figure_review_r1.md](done/figure_review_r1.md).
+round: [figure_review_r1.md](figure_review_r1.md).
 
 ## Figure map (draft `3871373`)
 
@@ -190,7 +192,7 @@ Bothnian Sea · QUA The Quark · BOB Bothnian Bay
 
 The coastal dilution hot spots led to an investigation of drifters that pin
 against coast walls; findings and the fix live in
-[numerical_coastal_trapping.md](done/numerical_coastal_trapping.md). The dilution
+[numerical_coastal_trapping.md](numerical_coastal_trapping.md). The dilution
 colour range and the ¼-hex area floor wait on that fix.
 
 ## Paper pass (2026-11-03)

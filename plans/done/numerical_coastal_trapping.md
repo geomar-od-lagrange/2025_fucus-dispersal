@@ -7,7 +7,7 @@ there. Findings below (2026-10-27/28, all from the 2019 sample, scratch in
 `tmp_stall_audit/`, `tmp_stokes_faces/`, `tmp_pinned_time/`,
 `tmp_land_entry/`, `tmp_pin_sites/`, `tmp_bottom_check/`; all untracked); the fix (a wall velocity applied in the
 010 kernel) is planned at the end. Found during the figure review:
-[figure_review_r2.md](../figure_review_r2.md).
+[figure_review_r2.md](figure_review_r2.md).
 
 ## Start here (state 2026-11-03)
 
@@ -89,7 +89,7 @@ there. Findings below (2026-10-27/28, all from the 2019 sample, scratch in
   partial-ub49 version until the ub49 chain (consumers 24918862) reruns it.
 - **Held until after the fix:** dilution colour top (1e-1 vs 1e-2), the ¼-hex
   dilution area floor, the zero-water hex remap (G6) — see
-  [figure_review_r2.md](../figure_review_r2.md).
+  [figure_review_r2.md](figure_review_r2.md).
 
 ## Finding: coastal dilution hot spots and stalled drifters (2026-10-27)
 

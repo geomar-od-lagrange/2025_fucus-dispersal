@@ -52,7 +52,7 @@ compute node via `pixi run`.
   six more release years, with the whole downstream queued as one SLURM
   dependency chain. Job graph, per-stage landing checks, resume procedure and
   quota stop line in
-  [run_extension_2020_2025.md](run_extension_2020_2025.md).
+  [run_extension_2020_2025.md](done/run_extension_2020_2025.md).
 - **Trap: promoted to production (2026-09-16).** The `ff` sidecar and the
   `trap_flat`/`trap_wall` reducer knobs are in, swept over 2016-2025, and
   written up in [../docs/beaching.md](../docs/beaching.md); the plan is in

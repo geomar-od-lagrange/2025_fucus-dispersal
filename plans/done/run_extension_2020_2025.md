@@ -1,5 +1,7 @@
 # Run extension 2020–2025: restart handoff
 
+> Done. The runs and the downstream chain have landed; current state: [docs/job_scripts.md](../../docs/job_scripts.md) (010 sweep, `submit_downstream_chain.sh`, 2025 forcing holes) and [docs/beaching.md](../../docs/beaching.md). The job-graph tables below are the 2026-09-15 snapshot.
+
 Release years **2020–2025** are being simulated for the two headline regimes,
 `bottom` and `surface_stokes` — 73 releases per full year and 29 for 2025
 (doys 1…141; the last 220 d window that the 2D fields cover closes
@@ -94,7 +96,7 @@ are intact on BSH OpenData; 3 (2025-07-24/25) need BSH — see
 [issue #13](https://github.com/geomar-od-lagrange/2025_fucus-dispersal/issues/13).
 The resulting hole table, the hole-free release
 boundary and which release years interpolate across holes are in
-[../docs/job_scripts.md](../docs/job_scripts.md) §"The Parcels runs (010)" —
+[../docs/job_scripts.md](../../docs/job_scripts.md) §"The Parcels runs (010)" —
 read it there rather than duplicating it. Short version: hole-free to
 2025-01-12T12:00, so **every 2025 release and 41 of the 2024 releases**
 interpolate across scattered 6 h gaps.
@@ -124,9 +126,9 @@ Stokes) regime is not extended and no consumer reads it
   `surface`, so this is a store-inventory asymmetry, not a figure one.
 - **Beaching is `surface_stokes`-only**, so `029`/`030`/`031` and the
   survival-weighted `028` cover one regime whatever the year range.
-- [analysis_wrapup.md](analysis_wrapup.md) still lists §4 (biomass maps,
+- [analysis_wrapup.md](../analysis_wrapup.md) still lists §4 (biomass maps,
   blocked on the Estonian production figures) and §7 (bottom-velocity sweep,
   deferred — it needs a kernel change plus fresh runs).
 - ~~Refresh the trap sensitivity.~~ Done: the trap-axis table in
-  [../docs/beaching.md](../docs/beaching.md) matches the 2016–2025 pooled
+  [../docs/beaching.md](../../docs/beaching.md) matches the 2016–2025 pooled
   Headline table B (0.769 / 0.725 / 0.668 / 0.416).

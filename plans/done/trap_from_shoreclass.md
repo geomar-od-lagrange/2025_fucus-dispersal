@@ -207,4 +207,4 @@ run the production member only, so a trap-member figure from those three is a
 hand submission (`scripts/029_BeachingMaps_job.sh <regime> <radius> <member>
 <season>`, and `028` with the `024g` member). The numbers above are
 2016-2019; refreshing them for 2020-2025 is tracked in
-[../run_extension_2020_2025.md](../run_extension_2020_2025.md).
+[run_extension_2020_2025.md](run_extension_2020_2025.md).
